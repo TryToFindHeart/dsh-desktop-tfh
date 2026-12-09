@@ -398,6 +398,25 @@ jobs:
       - name: Summarize packaging phases
         if: ${{ !cancelled() }}
         run: node scripts/summarize-packaging-run.mjs "${{ runner.temp }}" "Linux packaging phases"
+      - name: Write release artifact checksums
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          cd dsh-plugin-desktop-beta/dist
+          artifacts=$(ls -1 ./*.AppImage ./*.deb 2>/dev/null || true)
+          if [ -z "$artifacts" ]; then echo "No Linux artifacts found" >&2; exit 1; fi
+          sha256sum $artifacts > SHA256SUMS-linux-x64.txt
+      - name: Upload Linux release candidates
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v6
+        with:
+          name: linux-x64
+          path: |
+            dsh-plugin-desktop-beta/dist/*.AppImage
+            dsh-plugin-desktop-beta/dist/*.deb
+            dsh-plugin-desktop-beta/dist/SHA256SUMS-linux-x64.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
       - name: Save primary runtime and Electron Builder downloads
         if: github.event_name != 'pull_request' && steps.packaging-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
@@ -521,6 +540,24 @@ jobs:
       - name: Summarize packaging phases
         if: ${{ !cancelled() }}
         run: node scripts/summarize-packaging-run.mjs "${{ runner.temp }}" "macOS packaging phases"
+      - name: Write release artifact checksums
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          cd dsh-plugin-desktop-beta/dist/mac-smoke
+          artifacts=$(ls -1 ./*.dmg 2>/dev/null || true)
+          if [ -z "$artifacts" ]; then echo "No macOS DMG found" >&2; exit 1; fi
+          shasum -a 256 $artifacts > SHA256SUMS-macos.txt
+      - name: Upload macOS release candidate
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v6
+        with:
+          name: macos-${{ env.MAC_SMOKE_ARCH }}
+          path: |
+            dsh-plugin-desktop-beta/dist/mac-smoke/*.dmg
+            dsh-plugin-desktop-beta/dist/mac-smoke/SHA256SUMS-macos.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
       # The universal merge rejects a thin Mach-O file that both CPU builds share unless x64ArchFiles
       # matches it. Checking the arm64 app finds those omissions without running the merge.
       - name: Check the arm64 app against the universal merge rule
