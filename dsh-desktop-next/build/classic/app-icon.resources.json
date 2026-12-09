@@ -25,11 +25,11 @@
     "app-icon.ico": "e1ea4b54e6192c52272d069562fb99cb8ad076b6ec7523c0edc6933a802feb49",
     "app-icon.icns": "15ddd193634ff7ec57343fd043b8877b5a35c57fc63ae460da9c50738917c487",
     "app-icon-preview.png": "de77218eb3d6b28b3cb903c459761378496898407af79c4292fe7cdc370cb9ac",
-    "../../assets/classic/tray-iconTemplate.png": "873fdf1de2a02dca3d68afb36246527ce40f76e3613c5f04d035f754e2cd0f7c",
-    "../../assets/classic/tray-iconTemplate@2x.png": "082974015c60f893d37a8824153c1db32f8f7313257b6bfcae5679ba9dcb7eb1",
-    "../../assets/classic/tray-icon-blue.png": "2ed86cdac5478a8cf52a5af090928bca57c5b8dc89a521efd20650f46c262d01",
-    "../../assets/classic/tray-icon-blue@1.25x.png": "2cb14b771fa66e95e1eea8269cd9d6b434e31520b9c81fdd89b3c589562eaa49",
-    "../../assets/classic/tray-icon-blue@1.5x.png": "0d607589af6abe2789c87996b76b56e1f1f9c5b18f891be5f09b6cf3ce70e86e",
-    "../../assets/classic/tray-icon-blue@2x.png": "9a8670930e5ec64e59dcd46661b6b5dc19eafecf5395c1ed322fd24d0bbd80db"
+    "../../assets/classic/tray-iconTemplate.png": "e0615e5caa55a7b9adf58c48385fc957e11c4ce38cadb3c98abe292f71f09779",
+    "../../assets/classic/tray-iconTemplate@2x.png": "fda0ac14037c7977c6e384ff0a5e56e6ec075541d2ddf2250ef12e711b1f0ef8",
+    "../../assets/classic/tray-icon-blue.png": "a0e080ef4b8fcb12e308e728b0b88a327e669168fc31e21419f0257bb109d637",
+    "../../assets/classic/tray-icon-blue@1.25x.png": "422997176f0774bbf75595c470dbc050621d9a6d6c8afaab68d21637dbbb54ab",
+    "../../assets/classic/tray-icon-blue@1.5x.png": "f91bc5f157da12d609d7f4a493dcfbd7a46f88c13517343aaeafad1200306888",
+    "../../assets/classic/tray-icon-blue@2x.png": "fd771bf44d54c2225d73b5ad17051ab3ad3c7372aaefa9379955a3970fb9c279"
   }
 }

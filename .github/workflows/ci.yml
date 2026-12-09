@@ -525,7 +525,7 @@ jobs:
       # matches it. Checking the arm64 app finds those omissions without running the merge.
       - name: Check the arm64 app against the universal merge rule
         if: env.MAC_SMOKE_ARCH != 'universal'
-        run: node scripts/verify-mac-x64-arch-files.mjs dsh-plugin-desktop-beta "dsh-plugin-desktop-beta/dist/mac-smoke/mac-arm64/DSH Desktop Beta.app"
+        run: node scripts/verify-mac-x64-arch-files.mjs dsh-plugin-desktop-beta "dsh-plugin-desktop-beta/dist/mac-smoke/mac-arm64/SystemYuan.app"
       - name: Save the Computer Use helpers
         if: steps.cua-helper.outputs.dir != '' && github.event_name != 'pull_request' && steps.cua-helper-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v6
