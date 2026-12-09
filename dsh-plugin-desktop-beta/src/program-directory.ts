@@ -126,7 +126,7 @@ export function programDirectoryRefusal(purpose: ProgramDirectoryPurpose, overla
     : t('更新会替换安装目录中的文件，卸载会删除整个安装目录，放在其中的数据会随之丢失。请选择安装目录以外的文件夹作为数据目录。',
       'Updates replace the files in the installation folder and uninstalling removes it, so data kept there would be lost. Choose a folder outside the installation folder as the data directory.')
   return {
-    title: '系统院智能体',
+    title: 'SystemYuan',
     message: purpose === 'workspace' ? t('不能用这个文件夹作为工作区', 'This folder cannot be the workspace') : t('不能用这个文件夹作为数据目录', 'This folder cannot be the data directory'),
     detail: [relation, reason, t(`安装目录：${program}`, `Installation folder: ${program}`)].join('\n\n'),
     buttons: [t('重新选择', 'Choose another folder'), t('取消', 'Cancel')],

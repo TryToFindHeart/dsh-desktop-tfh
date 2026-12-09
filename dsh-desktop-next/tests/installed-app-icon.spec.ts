@@ -22,17 +22,17 @@ type Link = ReturnType<WindowsShortcutShell['readShortcutLink']>
 
 it('points this installation\'s shortcuts at the chosen icon and leaves every other shortcut alone', () => {
   const root = temporary()
-  const program = join(root, 'Programs', 'DSH NEXT', 'DSH NEXT.exe')
-  const unpacked = join(root, 'Programs', 'DSH NEXT', 'resources', 'app.asar.unpacked', 'build')
+  const program = join(root, 'Programs', 'SystemYuan', 'SystemYuan.exe')
+  const unpacked = join(root, 'Programs', 'SystemYuan', 'resources', 'app.asar.unpacked', 'build')
   const dark = file(join(unpacked, 'app-icon-dark.ico'), 'dark')
   const classic = file(join(unpacked, 'classic', 'app-icon.ico'), 'classic')
   const desktop = join(root, 'Desktop'), menu = join(root, 'Start Menu'), pins = join(root, 'TaskBar')
-  const installer = join(desktop, 'DSH NEXT.lnk')
-  const startMenu = join(menu, 'DSH NEXT.lnk')
-  const pinned = join(pins, 'DSH NEXT.lnk')
-  const userMade = join(desktop, 'DSH NEXT.exe - 快捷方式.lnk')
-  const picked = join(desktop, 'DSH NEXT (mine).lnk')
-  const elsewhere = join(desktop, 'DSH NEXT old.lnk')
+  const installer = join(desktop, 'SystemYuan.lnk')
+  const startMenu = join(menu, 'SystemYuan.lnk')
+  const pinned = join(pins, 'SystemYuan.lnk')
+  const userMade = join(desktop, 'SystemYuan.exe - 快捷方式.lnk')
+  const picked = join(desktop, 'SystemYuan (mine).lnk')
+  const elsewhere = join(desktop, 'SystemYuan old.lnk')
   const unrelated = join(desktop, 'Notes.lnk')
   const links = new Map<string, Link>([
     // The installer sets the program as the icon; Windows copies its shortcut for a pin.
@@ -43,12 +43,12 @@ it('points this installation\'s shortcuts at the chosen icon and leaves every ot
     [userMade, { target: program }],
     // The user picked this icon, and this shortcut starts another installation.
     [picked, { target: program, icon: join(root, 'Icons', 'mine.ico'), iconIndex: 0 }],
-    [elsewhere, { target: join(root, 'Old', 'DSH NEXT.exe'), icon: join(root, 'Old', 'DSH NEXT.exe'), iconIndex: 0 }],
+    [elsewhere, { target: join(root, 'Old', 'SystemYuan.exe'), icon: join(root, 'Old', 'SystemYuan.exe'), iconIndex: 0 }],
     [unrelated, { target: program, icon: program, iconIndex: 0 }],
   ])
   for (const path of links.keys()) file(path)
-  file(join(desktop, 'DSH NEXT.txt'))
-  file(join(desktop, 'DSH NEXT broken.lnk'))
+  file(join(desktop, 'SystemYuan.txt'))
+  file(join(desktop, 'SystemYuan broken.lnk'))
   const read = vi.fn((path: string): Link => {
     const link = links.get(path)
     if (link === undefined) throw new Error('Failed to read shortcut link')
@@ -66,14 +66,14 @@ it('points this installation\'s shortcuts at the chosen icon and leaves every ot
   // The default in a light theme is what the installer made.
   expect(sync(program)).toEqual({ changed: [], failed: [] })
   // Only shortcuts named after the app are resolved, each folder once.
-  expect(read.mock.calls.map(([path]) => path).sort()).toEqual([...ours, picked, elsewhere, join(desktop, 'DSH NEXT broken.lnk')].sort())
+  expect(read.mock.calls.map(([path]) => path).sort()).toEqual([...ours, picked, elsewhere, join(desktop, 'SystemYuan broken.lnk')].sort())
   expect(write).not.toHaveBeenCalled()
 
   expect([...sync(classic).changed].sort()).toEqual(ours)
   expect(write).toHaveBeenCalledWith(installer, 'update', { target: program, icon: classic, iconIndex: 0 })
   for (const path of ours) expect(links.get(path)).toMatchObject({ icon: classic, iconIndex: 0 })
   expect(links.get(picked)!.icon).toBe(join(root, 'Icons', 'mine.ico'))
-  expect(links.get(elsewhere)!.icon).toBe(join(root, 'Old', 'DSH NEXT.exe'))
+  expect(links.get(elsewhere)!.icon).toBe(join(root, 'Old', 'SystemYuan.exe'))
   expect(links.get(unrelated)!.icon).toBe(program)
   // The next launch finds nothing left to do.
   write.mockClear()
@@ -112,7 +112,7 @@ it('looks on both desktops and Start menus and among the taskbar, Start and jump
 
 const PACKAGED = `[Desktop Entry]
 Name=SystemYuan
-Exec="/opt/DSH NEXT/dsh-desktop-next" %U
+Exec="/opt/SystemYuan/dsh-desktop-next" %U
 Terminal=false
 Type=Application
 Icon=dsh-desktop-next
@@ -135,7 +135,7 @@ it('shows another icon through a marked per-user copy of the package\'s desktop 
   const dark = file(join(unpacked, 'app-icon-dark.png'), 'dark')
   const home = join(root, 'home')
   const env = { XDG_DATA_DIRS: `${join(root, 'usr', 'local', 'share')}:${system}` }
-  const program = '/opt/DSH NEXT/dsh-desktop-next'
+  const program = '/opt/SystemYuan/dsh-desktop-next'
   const sync = (image: string | undefined, label = 'classic', overrides: Partial<Parameters<typeof syncLinuxDesktopEntry>[0]> = {}) =>
     syncLinuxDesktopEntry({ image, label, execPath: program, desktopId: 'dsh-desktop-next.desktop', home, env, ...overrides })
   const copy = join(home, '.local', 'share', 'applications', 'dsh-desktop-next.desktop')
@@ -146,14 +146,14 @@ it('shows another icon through a marked per-user copy of the package\'s desktop 
   // Only the [Desktop Entry] group changes, localized icons included; TryExec hides the copy once the package is gone.
   expect(readFileSync(copy, 'utf8')).toBe(`[Desktop Entry]
 Name=SystemYuan
-Exec="/opt/DSH NEXT/dsh-desktop-next" %U
+Exec="/opt/SystemYuan/dsh-desktop-next" %U
 Terminal=false
 Type=Application
 StartupWMClass=dsh-desktop-next
 Comment=Agentic coding desktop for the DeepSeek Harness (Next)
 Categories=Development;
 Icon=${classic}
-TryExec=/opt/DSH NEXT/dsh-desktop-next
+TryExec=/opt/SystemYuan/dsh-desktop-next
 ${DESKTOP_ENTRY_MARKER}=classic
 
 [Desktop Action new-window]
@@ -194,7 +194,7 @@ Icon=dsh-desktop-next
 it('follows a package entry that changed and reads an unquoted program', () => {
   const root = temporary()
   const system = join(root, 'share')
-  const entry = file(join(system, 'applications', 'dsh-desktop-next.desktop'), PACKAGED.replace('"/opt/DSH NEXT/dsh-desktop-next" %U', '/opt/dsh/dsh-desktop-next %U'))
+  const entry = file(join(system, 'applications', 'dsh-desktop-next.desktop'), PACKAGED.replace('"/opt/SystemYuan/dsh-desktop-next" %U', '/opt/dsh/dsh-desktop-next %U'))
   const image = file(join(root, 'classic.png'), 'classic')
   const home = join(root, 'home')
   const sync = () => syncLinuxDesktopEntry({ image, label: 'classic', execPath: '/opt/dsh/dsh-desktop-next', desktopId: 'dsh-desktop-next.desktop',

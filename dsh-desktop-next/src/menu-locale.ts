@@ -51,7 +51,7 @@ export function resolveDesktopLocale(language: string): DesktopLocale {
  * already uses; macOS keeps the roles and the system-owned translations.
  */
 export function roleApplicationMenuTemplate(appItems: MenuItemConstructorOptions[], language: string): MenuItemConstructorOptions[] {
-  const application: MenuItemConstructorOptions = { label: '系统院智能体', submenu: appItems }
+  const application: MenuItemConstructorOptions = { label: 'SystemYuan', submenu: appItems }
   if (process.platform !== 'linux') return [application, { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' }]
   const { messages: m } = resolveDesktopLocale(language)
   return [
