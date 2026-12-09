@@ -336,7 +336,18 @@ jobs:
   desktop-linux:
     needs: changes
     if: needs.changes.outputs.scope == 'full' && github.event_name != 'schedule'
-    runs-on: ubuntu-latest
+    # Package both CPU architectures. Each job builds natively on its own arch runner, because the
+    # prepared interpreter payload and the archive audit follow the build host CPU, and the sealed
+    # shell (fs-ext) must be compiled on the target platform and architecture.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            arch: x64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
@@ -404,16 +415,16 @@ jobs:
           cd dsh-plugin-desktop-beta/dist
           artifacts=$(ls -1 ./*.AppImage ./*.deb 2>/dev/null || true)
           if [ -z "$artifacts" ]; then echo "No Linux artifacts found" >&2; exit 1; fi
-          sha256sum $artifacts > SHA256SUMS-linux-x64.txt
+          sha256sum $artifacts > SHA256SUMS-linux-${{ matrix.arch }}.txt
       - name: Upload Linux release candidates
         if: github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v6
         with:
-          name: linux-x64
+          name: linux-${{ matrix.arch }}
           path: |
             dsh-plugin-desktop-beta/dist/*.AppImage
             dsh-plugin-desktop-beta/dist/*.deb
-            dsh-plugin-desktop-beta/dist/SHA256SUMS-linux-x64.txt
+            dsh-plugin-desktop-beta/dist/SHA256SUMS-linux-${{ matrix.arch }}.txt
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
