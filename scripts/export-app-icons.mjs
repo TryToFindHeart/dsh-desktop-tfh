@@ -20,8 +20,8 @@ const LINUX_ICON_CHANNELS = new Set(['beta', 'next'])
 const LINUX_SIZED_ICON = /^\d+(?:x\d+)?\.png$/i
 // Beta and Next load these from their synced assets directory; Stable keeps the images its own generator derives.
 const TRAY_ICON_CHANNELS = new Set(['beta', 'next'])
-// The composition's whale layer, drawn once in the color the Windows and Linux images keep.
-const TRAY_SOURCE = 'app-icon.icon/Assets/whale-cobalt.svg'
+// The composition's emblem layer, drawn once in the color the Windows and Linux images keep.
+const TRAY_SOURCE = 'app-icon.icon/Assets/systemyuan.svg'
 const TRAY_COLOR = '#3563BF'
 /** Template images the macOS menu bar tints itself, then the fixed-color Windows and Linux images per scale factor. */
 export const TRAY_ICONS = Object.freeze([
@@ -156,11 +156,14 @@ async function generateLinuxIconSet(source, directory) {
  */
 async function generateTrayIcons(source, directory) {
   const sharp = createRequire(join(root, 'dsh-plugin-desktop/package.json'))('sharp')
+  // The tray layer draws its glyphs in one solid fill; re-color it to each output color. Accept the historical
+  // cobalt as well as the emblem's plain black so the composed source and its earlier exports both work.
   const vector = readFileSync(source, 'utf8')
-  if (vector.split(TRAY_COLOR).length !== 2) throw new Error(`${source} must draw the whale in ${TRAY_COLOR} exactly once`)
+  const glyphColor = vector.includes(TRAY_COLOR) ? TRAY_COLOR : vector.includes('#000000') ? '#000000' : undefined
+  if (glyphColor === undefined) throw new Error(`${source} must draw the whale in ${TRAY_COLOR} or #000000`)
   for (const [name, color, size] of TRAY_ICONS) {
     // Rasterize far above the largest image, then drop the composition margin around the glyph.
-    const glyph = await sharp(Buffer.from(vector.replace(TRAY_COLOR, color)), { density: 144 }).trim({ threshold: 0 }).png().toBuffer()
+    const glyph = await sharp(Buffer.from(vector.split(glyphColor).join(color)), { density: 144 }).trim({ threshold: 0 }).png().toBuffer()
     await sharp(glyph, { failOn: 'warning' })
       .resize({ width: size, height: size, fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 }, kernel: sharp.kernel.lanczos3 })
       .png({ compressionLevel: 9, progressive: false, adaptiveFiltering: false, palette: false })

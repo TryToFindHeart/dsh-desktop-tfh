@@ -1,4 +1,4 @@
-/** Durable size, position and maximized state for the one DSH Desktop Beta main window. */
+/** Durable size, position and maximized state for the one 系统院智能体 main window. */
 import { join } from 'node:path'
 import { atomicJson, readPrivateFile } from './private-files.ts'
 

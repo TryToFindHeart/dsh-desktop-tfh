@@ -18,8 +18,8 @@ it('leaves every other launch to the desktop', () => {
   expect(dshCommandArguments([executable, '--next-safe-mode', 'dsh'], 'linux', false)).toBeUndefined()
   expect(dshCommandArguments([executable, 'dsh-app://app/'], 'linux', false)).toBeUndefined()
   expect(dshCommandArguments(['/repo/node_modules/electron/dist/electron', '/repo/dsh-plugin-desktop-beta'], 'linux', true)).toBeUndefined()
-  expect(dshCommandArguments(['/Applications/DSH Desktop Beta.app/Contents/MacOS/DSH Desktop Beta', 'dsh'], 'darwin', false)).toBeUndefined()
-  expect(dshCommandArguments(['C:\\Program Files\\DSH Desktop Beta\\DSH Desktop Beta.exe', 'dsh'], 'win32', false)).toBeUndefined()
+  expect(dshCommandArguments(['/Applications/SystemYuan.app/Contents/MacOS/SystemYuan', 'dsh'], 'darwin', false)).toBeUndefined()
+  expect(dshCommandArguments(['C:\\Program Files\\SystemYuan\\SystemYuan.exe', 'dsh'], 'win32', false)).toBeUndefined()
 })
 
 it('runs the packaged CLI in Node mode on the desktop data directory and selected Profile', () => {

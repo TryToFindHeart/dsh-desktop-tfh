@@ -155,16 +155,16 @@ export function startupNoticeCopy(notice: DesktopStartupNotice, language: string
   const loading = ids.length === 0 ? ''
     : zh ? `仍在加载 ${named}${ids.length > 2 ? ` 等 ${String(ids.length)} 个插件` : ''}。`
       : `Still loading ${named}${ids.length > 2 ? ` and ${String(ids.length - 2)} more` : ''}. `
-  const menu = platform === 'darwin' ? zh ? '菜单栏图标或 DSH Desktop Beta 菜单' : 'the menu bar icon or the DSH Desktop Beta menu'
+  const menu = platform === 'darwin' ? zh ? '菜单栏图标或系统院智能体菜单' : 'the menu bar icon or the SystemYuan menu'
     : !trayAvailable ? undefined
       : platform === 'win32' ? zh ? '托盘图标（可能收在任务栏的隐藏图标中）' : 'the tray icon, which may be among the hidden taskbar icons'
         : zh ? '托盘图标' : 'the tray icon'
   const limit = notice.limit === 'none' ? '' : zh ? `，时限为 ${String(notice.limit)} 秒` : ` (limit: ${String(notice.limit)} seconds)`
   return zh ? {
-    title: 'DSH Desktop Beta 仍在启动',
+    title: '系统院智能体仍在启动',
     body: `插件服务启动已超过 1 分钟${limit}。${loading}${menu === undefined ? '' : `如需排查，可从${menu}打开恢复助手。`}`,
   } : {
-    title: 'DSH Desktop Beta is still starting',
+    title: 'SystemYuan is still starting',
     body: `The plugin service has been starting for over a minute${limit}. ${loading}${menu === undefined ? '' : `To investigate, open the recovery assistant from ${menu}.`}`.trimEnd(),
   }
 }

@@ -18,7 +18,7 @@ export function NextUpdateSettings({ state, language, browserOnly = false, displ
   const action = updateAction(update)
   return <DesktopSettingsGroup data-next-updates heading={t('应用更新', 'App updates')}>
     <p className="dshDesktopSettingsHint">
-      DSH Desktop Beta · {state.version}
+      系统院智能体 · {state.version}
       {displayless && <> <span className="dshDesktopSettingsBadge">{t('无头模式', 'Headless')}</span></>}
     </p>
     <p role={update.phase === 'error' ? 'alert' : 'status'}>{updateLabel(update, language)}</p>

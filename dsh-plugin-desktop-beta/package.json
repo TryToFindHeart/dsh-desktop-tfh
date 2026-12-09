@@ -2,7 +2,7 @@
   "name": "dsh-plugin-desktop-beta",
   "version": "2.0.24-beta.4",
   "private": true,
-  "description": "Desktop Beta integration for the DeepSeek Harness",
+  "description": "系统院智能体桌面集成（基于 DeepSeek Harness）",
   "desktopName": "dsh-desktop-beta.desktop",
   "license": "MIT",
   "repository": {
@@ -371,7 +371,7 @@
   },
   "build": {
     "appId": "ai.deepseek.dsh.desktop.beta",
-    "productName": "DSH Desktop Beta",
+    "productName": "系统院智能体",
     "asar": true,
     "beforeBuild": "./scripts/before-build.ts",
     "beforePack": "./scripts/prepare-pack.ts",
@@ -415,7 +415,7 @@
       }
     ],
     "mac": {
-      "artifactName": "DSH-Desktop-Beta-${version}-${arch}.${ext}",
+      "artifactName": "SystemYuan-${version}-${arch}.${ext}",
       "target": [
         "dir"
       ],
@@ -427,9 +427,9 @@
           "en",
           "zh_CN"
         ],
-        "NSMicrophoneUsageDescription": "DSH Desktop Beta uses the microphone when you enable a feature that records audio.",
-        "NSAudioCaptureUsageDescription": "DSH Desktop Beta captures screen audio when you request it.",
-        "NSLocalNetworkUsageDescription": "DSH Desktop Beta connects to devices on your local network when you enable network access.",
+        "NSMicrophoneUsageDescription": "系统院智能体在你启用录音功能时使用麦克风。",
+        "NSAudioCaptureUsageDescription": "系统院智能体在你请求时捕获屏幕音频。",
+        "NSLocalNetworkUsageDescription": "系统院智能体在你启用网络访问时连接到本地网络设备。",
         "NSAppTransportSecurity": {
           "NSAllowsLocalNetworking": true
         }
@@ -467,7 +467,7 @@
           ]
         }
       ],
-      "artifactName": "DSH-Desktop-Beta-${version}-${arch}-Portable.${ext}",
+      "artifactName": "SystemYuan-${version}-${arch}-Portable.${ext}",
       "icon": "build/app-icon.ico",
       "extraResources": [
         {
@@ -484,9 +484,9 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "differentialPackage": false,
-      "shortcutName": "DSH Desktop Beta",
+      "shortcutName": "系统院智能体",
       "useZip": false,
-      "artifactName": "DSH-Desktop-Beta-${version}-${arch}-Setup.${ext}",
+      "artifactName": "SystemYuan-${version}-${arch}-Setup.${ext}",
       "installerIcon": "build/app-icon.ico",
       "uninstallerIcon": "build/app-icon.ico",
       "include": "../dsh-plugin-desktop/build/installer.nsh"
@@ -496,7 +496,7 @@
         "dir"
       ],
       "icon": "build/icons",
-      "artifactName": "DSH-Desktop-Beta-${version}-${arch}.${ext}",
+      "artifactName": "SystemYuan-${version}-${arch}.${ext}",
       "category": "Development",
       "synopsis": "Agentic coding desktop for the DeepSeek Harness (Beta)",
       "maintainer": "DeepSeek <dsh-desktop@deepseek.com>",

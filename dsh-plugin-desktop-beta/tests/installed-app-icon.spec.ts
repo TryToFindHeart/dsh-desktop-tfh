@@ -59,7 +59,7 @@ it('points this installation\'s shortcuts at the chosen icon and leaves every ot
     return true
   })
   const shell: WindowsShortcutShell = { readShortcutLink: read, writeShortcutLink: write }
-  const sync = (icon: string) => syncWindowsShortcuts({ icon, ours: [dark, classic], execPath: program, name: 'DSH Desktop Beta',
+  const sync = (icon: string) => syncWindowsShortcuts({ icon, ours: [dark, classic], execPath: program, name: 'SystemYuan',
     directories: [desktop, menu, pins, desktop, join(root, 'Missing')], shell })
   const ours = [installer, startMenu, pinned, userMade].sort()
 
@@ -111,7 +111,7 @@ it('looks on both desktops and Start menus and among the taskbar, Start and jump
 })
 
 const PACKAGED = `[Desktop Entry]
-Name=DSH Desktop Beta
+Name=SystemYuan
 Exec="/opt/DSH Desktop Beta/dsh-plugin-desktop-beta" %U
 Terminal=false
 Type=Application
@@ -130,7 +130,7 @@ it('shows another icon through a marked per-user copy of the package\'s desktop 
   const root = temporary()
   const system = join(root, 'usr', 'share')
   file(join(system, 'applications', 'dsh-plugin-desktop-beta.desktop'), PACKAGED)
-  const unpacked = join(root, 'opt', 'DSH Desktop Beta', 'resources', 'app.asar.unpacked', 'build')
+  const unpacked = join(root, 'opt', 'SystemYuan', 'resources', 'app.asar.unpacked', 'build')
   const classic = file(join(unpacked, 'classic', 'app-icon.png'), 'classic')
   const dark = file(join(unpacked, 'app-icon-dark.png'), 'dark')
   const home = join(root, 'home')
@@ -145,7 +145,7 @@ it('shows another icon through a marked per-user copy of the package\'s desktop 
   expect(sync(classic)).toEqual({ changed: [copy], failed: [] })
   // Only the [Desktop Entry] group changes, localized icons included; TryExec hides the copy once the package is gone.
   expect(readFileSync(copy, 'utf8')).toBe(`[Desktop Entry]
-Name=DSH Desktop Beta
+Name=SystemYuan
 Exec="/opt/DSH Desktop Beta/dsh-plugin-desktop-beta" %U
 Terminal=false
 Type=Application
@@ -179,7 +179,7 @@ Icon=dsh-plugin-desktop-beta
   expect(existsSync(copy)).toBe(false)
 
   // A copy the user keeps, such as a menu editor's, is theirs.
-  file(copy, PACKAGED.replace('Name=DSH Desktop Beta', 'Name=My DSH'))
+  file(copy, PACKAGED.replace('Name=SystemYuan', 'Name=My DSH'))
   expect(sync(classic)).toEqual({ changed: [], failed: [] })
   expect(sync(undefined)).toEqual({ changed: [], failed: [] })
   expect(readFileSync(copy, 'utf8')).toContain('Name=My DSH')

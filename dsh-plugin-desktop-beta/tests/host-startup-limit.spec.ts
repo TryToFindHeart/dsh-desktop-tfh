@@ -43,10 +43,10 @@ it('validates every entry field a Host answer carries', () => {
 
 it('tells where the recovery assistant is on each platform', () => {
   const notice = { limit: 180, pending: [mcp, { ...mcp, id: 'figma' }, { ...mcp, id: 'linear' }] } as const
-  expect(startupNoticeCopy(notice, 'zh-CN', 'win32', true)).toEqual({ title: 'DSH Desktop Beta 仍在启动',
+  expect(startupNoticeCopy(notice, 'zh-CN', 'win32', true)).toEqual({ title: '系统院智能体仍在启动',
     body: '插件服务启动已超过 1 分钟，时限为 180 秒。仍在加载 magpie-mcp-deepwiki、figma 等 3 个插件。如需排查，可从托盘图标（可能收在任务栏的隐藏图标中）打开恢复助手。' })
-  expect(startupNoticeCopy({ limit: 'none', pending: undefined }, 'en', 'darwin', true)).toEqual({ title: 'DSH Desktop Beta is still starting',
-    body: 'The plugin service has been starting for over a minute. To investigate, open the recovery assistant from the menu bar icon or the DSH Desktop Beta menu.' })
+  expect(startupNoticeCopy({ limit: 'none', pending: undefined }, 'en', 'darwin', true)).toEqual({ title: 'SystemYuan is still starting',
+    body: 'The plugin service has been starting for over a minute. To investigate, open the recovery assistant from the menu bar icon or the SystemYuan menu.' })
   expect(startupNoticeCopy({ limit: 300, pending: [mcp] }, 'en', 'linux', false).body)
     .toBe('The plugin service has been starting for over a minute (limit: 300 seconds). Still loading magpie-mcp-deepwiki.')
 })

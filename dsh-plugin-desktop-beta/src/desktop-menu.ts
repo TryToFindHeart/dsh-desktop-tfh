@@ -10,7 +10,7 @@ export function desktopMenu(state: DesktopState, language: string, show: () => v
     ...(type === 'controls' ? { accelerator: 'CmdOrCtrl+,' } : {}),
   })
   return [
-    { label: t('打开 DSH Desktop Beta', 'Open DSH Desktop Beta'), click: show },
+    { label: t('打开系统院智能体', 'Open SystemYuan'), click: show },
     action(t('热重载', 'Hot Reload'), 'reload', state.phase === 'ready'),
     action(t('退出并重启', 'Quit and Restart'), 'restart-app'),
     { type: 'separator' },
