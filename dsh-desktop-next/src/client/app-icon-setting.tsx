@@ -5,7 +5,7 @@ import type { DesktopCommand, DesktopState } from '../desktop-contract.ts'
 import { AppIconPreview } from './app-icon-previews.tsx'
 
 /**
- * The artwork in the Dock, window frames and tray: the default whale tail, or the classic DeepSeek whale. A choice
+ * The artwork in the Dock, window frames and tray: the default 系统院 emblem, or the classic 系统院 ring. A choice
  * shows at once; Safe Mode keeps the default.
  */
 export function NextAppIconSetting({ state, language, run }: {

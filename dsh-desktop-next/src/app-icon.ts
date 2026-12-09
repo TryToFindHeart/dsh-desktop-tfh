@@ -1,7 +1,7 @@
 /** Which artwork the running Desktop shows; renderer-safe, so settings and setup share the copy. */
 
 /**
- * `default` is the whale tail every package installs. `classic` is the DeepSeek whale the app showed before it,
+ * `default` is the 系统院 emblem every package installs. `classic` is the earlier 系统院 ring artwork,
  * which `icons:export` keeps below `build/classic` and `assets/classic`.
  */
 export type DesktopAppIcon = 'default' | 'classic'

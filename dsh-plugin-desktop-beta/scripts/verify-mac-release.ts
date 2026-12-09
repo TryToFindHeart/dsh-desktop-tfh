@@ -52,7 +52,7 @@ export function nextMacVerification(signed: boolean, distDir: string, env: NodeJ
   const slices: string[] = cpus.map(cpu => cpu === 'x64' ? 'x86_64' : 'arm64')
   const inPlace = !signed && dmg === undefined && macSmokeTarget(env) === 'dir' ? join(distDir, macApplicationDirectory(arch)) : undefined
   const notarized = signed && env.DSH_MAC_SKIP_NOTARIZATION !== '1'
-  return { distDir, productName: 'DSH Desktop Beta', nativeEntries: nextMacNativeEntries(cpus),
+  return { distDir, productName: 'SystemYuan', nativeEntries: nextMacNativeEntries(cpus),
     // Next archives its application; native files live beside the archive.
     unpackedRoot: appPath => join(appPath, 'Contents', 'Resources', 'app.asar.unpacked'),
     listDmgs: inPlace !== undefined ? () => [inPlace]

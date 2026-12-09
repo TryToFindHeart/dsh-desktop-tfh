@@ -32,11 +32,11 @@ it('signs without notarizing only a drill build that asks for it', () => {
 })
 
 it('reads the package a DMG holds from the architecture electron-builder names it after', () => {
-  expect(macDmgArch('/dist/DSH-NEXT-2.0.22-next-arm64.dmg')).toBe('arm64')
-  expect(macDmgArch('DSH-NEXT-2.0.22-next-x64.dmg')).toBe('x64')
-  expect(macDmgArch('DSH-NEXT-2.0.22-next-universal.dmg')).toBe('universal')
-  expect(macDmgArch('DSH-NEXT-2.0.22-next.dmg')).toBeUndefined()
-  expect(macDmgArch('DSH-NEXT-2.0.22-next-arm64.dmg.blockmap')).toBeUndefined()
+  expect(macDmgArch('/dist/SystemYuan-2.0.22-next-arm64.dmg')).toBe('arm64')
+  expect(macDmgArch('SystemYuan-2.0.22-next-x64.dmg')).toBe('x64')
+  expect(macDmgArch('SystemYuan-2.0.22-next-universal.dmg')).toBe('universal')
+  expect(macDmgArch('SystemYuan-2.0.22-next.dmg')).toBeUndefined()
+  expect(macDmgArch('SystemYuan-2.0.22-next-arm64.dmg.blockmap')).toBeUndefined()
 })
 
 it('lists the native files of the CPUs a package carries', () => {

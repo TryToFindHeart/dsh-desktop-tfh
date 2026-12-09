@@ -38,7 +38,7 @@ const BUILDER_ARCHS: Readonly<Record<number, string>> = { 1: 'x64', 3: 'arm64', 
  * @param context - Electron Builder's afterPack context.
  */
 export default async function afterPack(context: PackContext): Promise<void> {
-  const resources = context.electronPlatformName === 'darwin' ? join(context.appOutDir, 'DSH NEXT.app/Contents/Resources') : join(context.appOutDir, 'resources')
+  const resources = context.electronPlatformName === 'darwin' ? join(context.appOutDir, 'SystemYuan.app/Contents/Resources') : join(context.appOutDir, 'resources')
   if (!existsSync(join(resources, 'app.asar'))) throw new Error('Next must package its application into app.asar like upstream Desktop')
   if (context.electronPlatformName === 'darwin' && /-(?:x64|arm64)-temp$/u.test(context.appOutDir)) {
     // electron-builder's universal packager immediately merges the two temporary per-CPU bundles
@@ -54,7 +54,7 @@ export default async function afterPack(context: PackContext): Promise<void> {
   }
   if (platform === 'win32') {
     const arch = windowsArchitecture()
-    assertWindowsArchitecture(join(context.appOutDir, 'DSH NEXT.exe'), arch)
+    assertWindowsArchitecture(join(context.appOutDir, 'SystemYuan.exe'), arch)
     const unpacked = join(resources, 'app.asar.unpacked')
     // The official Computer Use helper runs as a .NET process of its own and is checked on its own terms.
     const helperRoot = cuaWindowsHelperRoot(unpacked)
@@ -75,7 +75,7 @@ export default async function afterPack(context: PackContext): Promise<void> {
     const unpacked = source.list().filter(entry => entry.unpacked).length
     const { release } = descriptor
     console.log(`Verified the archive against the prepared Next payload: ${String(descriptor.files.length)} files (${String(unpacked)} unpacked) for ${descriptor.platform} ${descriptor.archs.join('/')}; `
-      + `DSH NEXT ${release.version}, dsh ${release.dshVersion}, Electron ${release.electronVersion}, pnpm ${release.pnpmVersion}`
+      + `SystemYuan ${release.version}, dsh ${release.dshVersion}, Electron ${release.electronVersion}, pnpm ${release.pnpmVersion}`
       + (rewrittenPlists.length === 0 ? '' : `; the universal merge rewrote ${rewrittenPlists.join(', ')}`))
   } finally { source.close() }
   const runtimes = packagingStepSync('runtime:verify-packaged', () => verifyPackagedNextRuntime(join(resources, 'runtime'), platform, expectedNextVersion(context.packager.projectDir), target.archs))

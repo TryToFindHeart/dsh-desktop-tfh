@@ -44,24 +44,24 @@ it('rejects Stable installers and an unexpected release even when the archive is
   expect(() => assertNextMacBundle('ai.deepseek.dsh.desktop.next', { name: 'dsh-desktop-next', version: '2.0.14-next' }, '2.0.14-next')).not.toThrow()
   expect(() => assertNextMacBundle('ai.deepseek.dsh.desktop', { name: 'dsh-desktop-next', version: '2.0.14-next' }, '2.0.14-next')).toThrow()
   expect(() => assertNextMacBundle('ai.deepseek.dsh.desktop.next', { name: 'dsh-desktop-next', version: '2.0.13-next' }, '2.0.14-next')).toThrow()
-  expect(() => assertNextWindowsInstaller({ ProductName: 'DSH NEXT', ProductVersion: '2.0.14-next' }, '2.0.14-next')).not.toThrow()
+  expect(() => assertNextWindowsInstaller({ ProductName: '系统院智能体', ProductVersion: '2.0.14-next' }, '2.0.14-next')).not.toThrow()
   expect(() => assertNextWindowsInstaller({ ProductName: 'DSH Desktop', ProductVersion: '2.0.14-next' }, '2.0.14-next')).toThrow()
 })
 
 it('launches the Windows NSIS installer visibly without /S so progress is shown before auto-restarting', async () => {
   const root = await mkdtemp(join(tmpdir(), 'next-win-update-')); roots.push(root)
-  const exe = join(root, 'DSH-NEXT-Setup-2.0.18-next.1.exe')
+  const exe = join(root, 'SystemYuan-Setup-2.0.18-next.1.exe')
   await writeFile(exe, 'installer')
   execFileMock.mockImplementation((_file: string, _args: string[], _opts: unknown, callback: (err: Error | null, stdout: string, stderr: string) => void) => {
     callback(null, JSON.stringify({
-      ProductName: 'DSH NEXT',
+      ProductName: '系统院智能体',
       ProductVersion: '2.0.18-next.1',
     }), '')
   })
   mockSpawnSuccess()
   const installer = new NextUpdateInstaller({
     platform: 'win32',
-    executable: 'C:\\Users\\user\\AppData\\Local\\Programs\\DSH NEXT\\DSH NEXT.exe',
+    executable: 'C:\\Users\\user\\AppData\\Local\\Programs\\SystemYuan\\SystemYuan.exe',
     log: vi.fn(),
   })
   await installer.prepare(exe, '2.0.18-next.1', root, new AbortController().signal)
@@ -78,14 +78,14 @@ it('launches the Windows NSIS installer visibly without /S so progress is shown 
 
 it('notices a Windows installer removed from the temporary directory before the application quits for it', async () => {
   const root = await mkdtemp(join(tmpdir(), 'next-win-update-removed-')); roots.push(root)
-  const exe = join(root, 'DSH-NEXT-Setup-2.0.18-next.1.exe')
+  const exe = join(root, 'SystemYuan-Setup-2.0.18-next.1.exe')
   await writeFile(exe, 'installer')
   execFileMock.mockImplementation((_file: string, _args: string[], _opts: unknown, callback: (err: Error | null, stdout: string, stderr: string) => void) => {
-    callback(null, JSON.stringify({ ProductName: 'DSH NEXT', ProductVersion: '2.0.18-next.1' }), '')
+    callback(null, JSON.stringify({ ProductName: '系统院智能体', ProductVersion: '2.0.18-next.1' }), '')
   })
   const installer = new NextUpdateInstaller({
     platform: 'win32',
-    executable: 'C:\\Users\\user\\AppData\\Local\\Programs\\DSH NEXT\\DSH NEXT.exe',
+    executable: 'C:\\Users\\user\\AppData\\Local\\Programs\\SystemYuan\\SystemYuan.exe',
     log: vi.fn(),
   })
   await installer.prepare(exe, '2.0.18-next.1', root, new AbortController().signal)
@@ -97,19 +97,19 @@ it('notices a Windows installer removed from the temporary directory before the 
 it('stages the verified macOS app bundle and launches the detached progress updater script', async () => {
   const root = await mkdtemp(join(tmpdir(), 'next-mac-update-')); roots.push(root)
   const applications = join(root, 'Applications')
-  const installedBundle = join(applications, 'DSH NEXT.app')
-  const installedExecutable = join(installedBundle, 'Contents', 'MacOS', 'DSH NEXT')
+  const installedBundle = join(applications, 'SystemYuan.app')
+  const installedExecutable = join(installedBundle, 'Contents', 'MacOS', 'SystemYuan')
   await mkdir(join(installedBundle, 'Contents', 'MacOS'), { recursive: true })
   await writeFile(installedExecutable, 'binary')
   const staging = join(root, 'staging')
   await mkdir(staging, { recursive: true })
-  const dmg = join(staging, 'DSH-NEXT-2.0.18-next.1.dmg')
+  const dmg = join(staging, 'SystemYuan-2.0.18-next.1.dmg')
   await writeFile(dmg, 'dmg')
 
   execFileMock.mockImplementation((file: string, args: string[], _opts: unknown, callback: (err: Error | null, stdout: string, stderr: string) => void) => {
     if (file === '/usr/bin/hdiutil' && args[0] === 'attach') {
       const mountPoint = args[args.indexOf('-mountpoint') + 1]!
-      const mountedBundle = join(mountPoint, 'DSH NEXT.app')
+      const mountedBundle = join(mountPoint, 'SystemYuan.app')
       mkdir(join(mountedBundle, 'Contents', 'Resources', 'app'), { recursive: true })
         .then(() => writeFile(join(mountedBundle, 'Contents', 'Resources', 'app', 'package.json'), JSON.stringify({
           name: 'dsh-desktop-next',
@@ -158,7 +158,7 @@ it('stages the verified macOS app bundle and launches the detached progress upda
   expect(command).toBe('/bin/sh')
   expect(args[0]).toBe('-c')
   expect(spawnOptions.detached).toBe(true)
-  expect(spawnOptions.env.DSH_UPDATE_STAGED).toBe(join(staging, 'DSH NEXT.app'))
+  expect(spawnOptions.env.DSH_UPDATE_STAGED).toBe(join(staging, 'SystemYuan.app'))
   expect(spawnOptions.env.DSH_UPDATE_INSTALLED).toBe(installedBundle)
   expect(spawnOptions.env.DSH_UPDATE_MESSAGE).toContain('2.0.18-next.1')
 })

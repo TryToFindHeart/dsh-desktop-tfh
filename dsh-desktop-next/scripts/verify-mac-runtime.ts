@@ -28,7 +28,7 @@ const runCommand: RunCommand = (command, args) => {
  * version and pnpm on the host's CPU; and, for a signed release, hardened-runtime signatures with
  * the upstream entitlement policy: JIT for Node, unsigned executable memory only for x64 Node, no
  * entitlements for Python.
- * @param appPath - Mounted `DSH NEXT.app`.
+ * @param appPath - Mounted `SystemYuan.app`.
  * @param signed - Whether the release carries Developer ID signatures.
  * @param cpus - CPUs the package carries.
  * @param run - Command executor.

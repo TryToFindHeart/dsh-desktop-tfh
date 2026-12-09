@@ -15,7 +15,7 @@ it('keeps bare role menus when the platform is not Linux', () => {
   vi.spyOn(process, 'platform', 'get').mockReturnValue('darwin')
   const template = roleApplicationMenuTemplate([{ label: 'App' }], 'zh-CN')
   expect(template).toEqual([
-    { label: 'DSH NEXT', submenu: [{ label: 'App' }] },
+    { label: 'SystemYuan', submenu: [{ label: 'App' }] },
     { role: 'editMenu' }, { role: 'viewMenu' }, { role: 'windowMenu' },
   ])
 })
@@ -23,7 +23,7 @@ it('keeps bare role menus when the platform is not Linux', () => {
 it('expands bilingual role menus on Linux', () => {
   vi.spyOn(process, 'platform', 'get').mockReturnValue('linux')
   expect(roleApplicationMenuTemplate([{ label: '应用' }], 'zh-CN')).toMatchObject([
-    { label: 'DSH NEXT', submenu: [{ label: '应用' }] },
+    { label: 'SystemYuan', submenu: [{ label: '应用' }] },
     { label: '编辑', submenu: expect.arrayContaining([{ role: 'undo', label: '撤销' }, { role: 'selectAll', label: '全选' }]) },
     { label: '查看', submenu: expect.arrayContaining([{ role: 'reload', label: '重新加载' }, { role: 'togglefullscreen', label: '切换全屏' }]) },
     { label: '窗口', submenu: expect.arrayContaining([{ role: 'minimize', label: '最小化' }, { role: 'close', label: '关闭' }]) },

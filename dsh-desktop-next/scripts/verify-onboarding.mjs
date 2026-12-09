@@ -128,7 +128,7 @@ try {
   }
   await openShell()
   assert.notEqual(await shell.evaluate(element => getComputedStyle(element).getPropertyValue('--spacing').trim()), '')
-  assert.match(await shell.locator('h1').innerText(), /DSH NEXT/)
+  assert.match(await shell.locator('h1').innerText(), /系统院智能体/)
   // The first page offers the classic icon; the choice is saved at once and the wordmark follows it.
   const whale = () => shell.locator('.next-onboarding-whale').evaluate(node => node.style.maskImage)
   assert.equal(await shell.getByRole('radio', { name: '默认', exact: true }).isChecked(), true)
@@ -137,7 +137,7 @@ try {
   for (const element of await shell.locator('.next-onboarding-icon-choice, .next-onboarding-icon-choice [role="radio"]').all()) {
     assert.equal(await element.evaluate(node => getComputedStyle(node).getPropertyValue('-webkit-app-region')), 'no-drag', 'Icon choices must subtract the drag region')
   }
-  assert.match(await whale(), /whale-cobalt/)
+  assert.match(await whale(), /systemyuan/)
   await page.screenshot({ path: join(screenshots, 'onboarding-official-welcome.png') })
   await shell.getByText('经典', { exact: true }).click()
   await shell.getByRole('radio', { name: '经典', exact: true, checked: true }).waitFor()

@@ -25,7 +25,7 @@ const readEntitlements: ReadEntitlements = (path, arch) => {
 export function verifyNextMacEntitlements(appPath: string, read: ReadEntitlements = readEntitlements,
   slices: readonly string[] = ['arm64', 'x86_64']): void {
   const targets = [appPath, ...['', ' (Renderer)', ' (GPU)', ' (Plugin)']
-    .map(suffix => join(appPath, 'Contents', 'Frameworks', `DSH NEXT Helper${suffix}.app`))]
+    .map(suffix => join(appPath, 'Contents', 'Frameworks', `SystemYuan Helper${suffix}.app`))]
   for (const target of targets) {
     for (const arch of slices) {
       const entitlements = read(target, arch)

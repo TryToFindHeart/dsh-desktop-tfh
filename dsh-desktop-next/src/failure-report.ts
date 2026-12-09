@@ -85,7 +85,7 @@ function packageLines(packages: readonly string[]): string[] {
  */
 export function renderFailureReport(input: FailureReportInput): string {
   const lines = [
-    'DSH NEXT failure report',
+    'SystemYuan failure report',
     'Review it before sharing: it can contain local paths and plugin output.',
     '',
     `time: ${input.time.toISOString()}`,
