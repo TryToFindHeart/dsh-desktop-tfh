@@ -468,7 +468,7 @@ try {
       `Market choices retain their stylesheet ${stage}`)
   }
   await assertMarketStyles('on initial load')
-  await communityChoice.getByText('DSH Desktop 内置的开放插件市场，支持添加和选择自定义插件数据源。').waitFor()
+  await communityChoice.getByText('系统院智能体内置的开放插件市场，支持添加和选择自定义插件数据源。').waitFor()
   assert.equal(await dshChoice.getByRole('link', { name: 'awesome-dsh-plugin', exact: true }).count(), 1)
   const waitSelected = async choice => {
     await page.waitForFunction(selector => {
@@ -918,7 +918,7 @@ try {
   assert.equal(await page.getByRole('button', { name: /^(桌面设置|Desktop settings)$/ }).locator('svg rect[width="13"][height="9"]').count(), 1)
   await page.getByRole('button', { name: /^(桌面设置|Desktop settings)$/ }).click()
   const settings = page.locator('[data-next-desktop-settings]')
-  await settings.getByRole('heading', { name: /^(DSH NEXT 设置|DSH NEXT settings)$/ }).waitFor()
+  await settings.getByRole('heading', { name: /^(系统院智能体设置|SystemYuan settings)$/ }).waitFor()
   // Four tabs group the page and General opens first; a hidden tab stays mounted, and only one panel shows.
   const settingsTabs = settings.getByRole('tablist', { name: '桌面设置分类' })
   assert.deepEqual(await settingsTabs.getByRole('tab').allTextContents(), ['通用', 'Profile 与数据', '浏览器与局域网', '诊断与恢复'])
@@ -941,7 +941,7 @@ try {
   assert.equal(await context.pages().length, 1, 'Leaving Settings for Plugins must reuse the main window')
   await openSettingsPanel()
   await page.getByRole('button', { name: /^(桌面设置|Desktop settings)$/ }).click()
-  await settings.getByRole('heading', { name: /^(DSH NEXT 设置|DSH NEXT settings)$/ }).waitFor()
+  await settings.getByRole('heading', { name: /^(系统院智能体设置|SystemYuan settings)$/ }).waitFor()
   assert.equal(await settings.locator('nav').count(), 0)
   assert.equal(await settingsTabs.getByRole('tab', { selected: true }).textContent(), '通用')
   // The app icon leads the window appearance rows; a choice is saved and shown at once, by keyboard too.
