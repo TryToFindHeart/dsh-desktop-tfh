@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { unzipSync } from 'fflate'
 import { assertWindowsArchitecture, assertWindowsArchitectureBuffer, windowsArchitecture, windowsUnpackedDirectory } from '../../dsh-plugin-desktop/scripts/windows-architecture.ts'
 import { assertAppImage, assertDebArchive, assertElfExecutable } from '../../dsh-plugin-desktop/scripts/verify-linux-artifacts.ts'
+import { LINUX_APPLICATION_EXECUTABLE, linuxUnpackedDirectory } from '../../dsh-plugin-desktop/scripts/package-linux.ts'
 import { assertPortableExecutable } from '../../dsh-plugin-desktop/scripts/verify-win-installer.ts'
 import { linuxPackageTargets } from './package-targets.ts'
 const root = fileURLToPath(new URL('..', import.meta.url))
@@ -34,7 +35,17 @@ if (verifyMode === 'win-portable') {
   const targets = linuxPackageTargets(process.env)
   if (targets.includes('AppImage')) assertAppImage(join(root, 'dist', `SystemYuan-${version}-${arm64 ? 'arm64' : 'x86_64'}.AppImage`), 'Next AppImage')
   if (targets.includes('deb')) assertDebArchive(join(root, 'dist', `SystemYuan-${version}-${arm64 ? 'arm64' : 'amd64'}.deb`), 'Next Debian package')
-  assertElfExecutable(join(root, 'dist', arm64 ? 'linux-arm64-unpacked' : 'linux-unpacked', 'dsh-desktop-beta'), 'Next Linux application')
+  assertElfExecutable(join(root, 'dist', linuxUnpackedDirectory(process.arch), LINUX_APPLICATION_EXECUTABLE), 'Next Linux application')
+  // The portable archive wraps the same unpacked directory; require it to exist and start with a gzip magic.
+  const portablePath = join(root, 'dist', `SystemYuan-${version}-${arm64 ? 'arm64' : 'x64'}-portable.tar.gz`)
+  const portableHeader = Buffer.alloc(2)
+  const portableFd = openSync(portablePath, 'r')
+  try {
+    readSync(portableFd, portableHeader, 0, 2, 0)
+  } finally {
+    closeSync(portableFd)
+  }
+  if (portableHeader[0] !== 0x1f || portableHeader[1] !== 0x8b) throw new Error(`Next portable archive is not gzip: ${portablePath}`)
 } else {
   assertPortableExecutable(join(root, 'dist', `SystemYuan-${version}-${process.arch}-Setup.exe`), 'Next NSIS installer')
   assertPortableExecutable(join(root, 'dist', windowsUnpackedDirectory(), 'SystemYuan.exe'), 'Next application')

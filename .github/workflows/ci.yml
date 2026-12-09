@@ -413,7 +413,7 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         run: |
           cd dsh-plugin-desktop-beta/dist
-          artifacts=$(ls -1 ./*.AppImage ./*.deb 2>/dev/null || true)
+          artifacts=$(ls -1 ./*.AppImage ./*.deb ./*-portable.tar.gz 2>/dev/null || true)
           if [ -z "$artifacts" ]; then echo "No Linux artifacts found" >&2; exit 1; fi
           sha256sum $artifacts > SHA256SUMS-linux-${{ matrix.arch }}.txt
       - name: Upload Linux release candidates
@@ -424,6 +424,7 @@ jobs:
           path: |
             dsh-plugin-desktop-beta/dist/*.AppImage
             dsh-plugin-desktop-beta/dist/*.deb
+            dsh-plugin-desktop-beta/dist/*-portable.tar.gz
             dsh-plugin-desktop-beta/dist/SHA256SUMS-linux-${{ matrix.arch }}.txt
           if-no-files-found: error
           compression-level: 0
