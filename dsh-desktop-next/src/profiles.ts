@@ -16,6 +16,7 @@ import { removeLinkProjectionsSafely } from '../../dsh-plugin-desktop/src/link-p
 import { insideArchive, unpackedPath } from './asar-archive-policy.ts'
 import { PROFILE_VERSIONED_BUNDLES, PROFILE_TEMPLATES, RETIRED_PROFILE_BUNDLES, profileOverlays } from './upstream-family.ts'
 import { OFFICIAL_IM_BUNDLE } from './upstream-family-labels.ts'
+import { OFFLINE_PLUGIN_NAMES, isOfflinePluginName } from './offline-plugins.ts'
 
 export const NEXT_PACKAGE = fileURLToPath(new URL('../package.json', import.meta.url))
 export const WEB_BUNDLES = [...PROFILE_TEMPLATES.web!.bundles]
@@ -28,7 +29,8 @@ export const COMMUNITY_MARKET_PACKAGE = 'dsh-community-market'
 export const DSH_MARKET_PACKAGE = 'dshmarket'
 export const OFFICIAL_MARKET_PACKAGE = '@deepseek-ai/dsh-experimental-plugin-market-bundle'
 /** Legacy shell shape, now projected from the standard Profile bundle selection. */
-export interface Features { remoteControl: boolean; market: boolean; dshMarket?: boolean; officialMarket?: boolean }
+export interface Features { remoteControl: boolean; market: boolean; dshMarket?: boolean; officialMarket?: boolean; /** Bundled plugins the Profile enables; absent means every one of them is off. */
+  offlinePlugins?: string[] }
 export interface OnboardingChoices { features: Features; computerUse: boolean }
 export const DEFAULT_FEATURES: Readonly<Features> = { remoteControl: false, market: false }
 
@@ -47,10 +49,11 @@ interface ProfileManifest {
 }
 
 function applyFeatures(manifest: ProfileManifest, features: Features): void {
-  const optional = [AA_PACKAGE, COMMUNITY_MARKET_PACKAGE, DSH_MARKET_PACKAGE, OFFICIAL_MARKET_PACKAGE]
+  const offline = features.offlinePlugins ?? []
+  const optional = [AA_PACKAGE, COMMUNITY_MARKET_PACKAGE, DSH_MARKET_PACKAGE, OFFICIAL_MARKET_PACKAGE, ...OFFLINE_PLUGIN_NAMES]
   manifest.dsh.profile.bundles = [...manifest.dsh.profile.bundles.filter(name => !optional.includes(name)),
     ...(features.market ? [COMMUNITY_MARKET_PACKAGE] : []), ...(features.dshMarket ? [DSH_MARKET_PACKAGE] : []),
-    ...(features.officialMarket ? [OFFICIAL_MARKET_PACKAGE] : []), ...(features.remoteControl ? [AA_PACKAGE] : [])]
+    ...(features.officialMarket ? [OFFICIAL_MARKET_PACKAGE] : []), ...(features.remoteControl ? [AA_PACKAGE] : []), ...offline]
   manifest.dsh.desktopNextPlugins = 1
 }
 
@@ -68,13 +71,23 @@ export function parseFeatures(value: unknown): Features {
   if (typeof features.remoteControl !== 'boolean' || typeof features.market !== 'boolean'
     || (features.dshMarket !== undefined && typeof features.dshMarket !== 'boolean')
     || (features.officialMarket !== undefined && typeof features.officialMarket !== 'boolean')
-    || Object.keys(features).some(key => !['remoteControl', 'market', 'dshMarket', 'officialMarket'].includes(key))) throw new Error('Invalid Next features')
+    || (features.offlinePlugins !== undefined && !isOfflinePluginSelection(features.offlinePlugins))
+    || Object.keys(features).some(key => !['remoteControl', 'market', 'dshMarket', 'officialMarket', 'offlinePlugins'].includes(key))) throw new Error('Invalid Next features')
+  const offline = features.offlinePlugins === undefined ? [] : features.offlinePlugins as string[]
   return {
     remoteControl: features.remoteControl,
     market: features.market,
     ...(features.dshMarket ? { dshMarket: true } : {}),
     ...(features.officialMarket ? { officialMarket: true } : {}),
+    ...(offline.length > 0 ? { offlinePlugins: offline } : {}),
   }
+}
+
+/** A selection of bundled plugins: a list of known names without duplicates. */
+function isOfflinePluginSelection(value: unknown): value is string[] {
+  if (!Array.isArray(value)) return false
+  const names = value.filter(isOfflinePluginName)
+  return names.length === value.length && new Set(names).size === names.length
 }
 
 export class NextProfiles {
@@ -178,9 +191,11 @@ export class NextProfiles {
     const manifest = this.manifest(name)
     if (manifest.dsh.desktopNextPlugins === 1 || !manifest.dsh.profile.bundles.includes('dsh-desktop-next')) {
       const bundles = manifest.dsh.profile.bundles
+      const offline = bundles.filter(bundle => OFFLINE_PLUGIN_NAMES.includes(bundle))
       return { remoteControl: bundles.includes(AA_PACKAGE), market: bundles.includes(COMMUNITY_MARKET_PACKAGE),
         ...(bundles.includes(DSH_MARKET_PACKAGE) ? { dshMarket: true } : {}),
-        ...(bundles.includes(OFFICIAL_MARKET_PACKAGE) ? { officialMarket: true } : {}) }
+        ...(bundles.includes(OFFICIAL_MARKET_PACKAGE) ? { officialMarket: true } : {}),
+        ...(offline.length > 0 ? { offlinePlugins: offline } : {}) }
     }
     const file = join(this.directory(name), 'desktop-next.features.json')
     const text = readPrivateFile(file)

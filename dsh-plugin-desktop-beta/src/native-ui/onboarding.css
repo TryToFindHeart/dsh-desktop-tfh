@@ -134,7 +134,7 @@ body:has(.next-onboarding) .dshNativeFrame {
   }
   .next-onboarding-copy { align-self: center; }
   .next-onboarding-actions { align-self: end; }
-  .next-onboarding-slide:is([data-page="2"], [data-page="3"]) {
+  .next-onboarding-slide:is([data-page="6"], [data-page="7"]) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     column-gap: 40px;
   }
@@ -171,6 +171,12 @@ body:has(.next-onboarding) .dshNativeFrame {
 .next-onboarding-permissions-loading svg { width: 16px; height: 16px; }
 .next-onboarding-option p { color: var(--muted-foreground); font-size: 12px; line-height: 1.85; margin-top: 10px; }
 .next-onboarding-icon-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+/* The bundled-plugin pages list one switch per plugin. */
+.next-onboarding-plugins { display: grid; gap: 10px; }
+.next-onboarding-plugin { display: flex; align-items: center; gap: 18px; border: 1px solid var(--border); border-radius: 16px; padding: 16px 18px; background: var(--card); transition: border-color 180ms, background 180ms; }
+.next-onboarding-plugin[data-enabled="true"] { border-color: var(--foreground); background: var(--secondary); }
+.next-onboarding-plugin .next-onboarding-choice-copy strong { display: block; font-size: 14px; font-weight: 500; }
+.next-onboarding-plugin .next-onboarding-choice-copy > span { display: block; font-size: 12px; line-height: 1.8; color: var(--muted-foreground); margin-top: 6px; }
 .next-onboarding-choice.next-onboarding-icon-choice { gap: 12px; padding: 9px 16px 9px 9px; border-radius: 14px; }
 .next-onboarding-icon-choice :is(picture, img) { display: block; flex-shrink: 0; }
 .next-onboarding-icon-choice img { width: 36px; height: 36px; }
@@ -219,8 +225,8 @@ body:has(.next-onboarding) .dshNativeFrame {
   .next-onboarding-slide[data-page="0"] { grid-template-areas: "panel" "copy" "actions"; }
   .next-onboarding-description { margin-bottom: 0; }
   .next-onboarding-option { margin: 26px 0 0; }
-  .next-onboarding-slide[data-page="2"] .next-onboarding-panel { display: none; }
-  .next-onboarding-slide[data-page="3"] .next-onboarding-panel { display: none; }
+  .next-onboarding-slide[data-page="6"] .next-onboarding-panel { display: none; }
+  .next-onboarding-slide[data-page="7"] .next-onboarding-panel { display: none; }
   .next-onboarding-copy h1 { font-size: 38px; }
 }
 body:has(.next-onboarding) [data-slot="dialog-overlay"],

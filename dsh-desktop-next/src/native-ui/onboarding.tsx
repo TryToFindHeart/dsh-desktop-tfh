@@ -11,6 +11,7 @@ import type { DesktopBridge, DesktopPreferences, DesktopState } from '../desktop
 import { AppIconPreview } from '../client/app-icon-previews.tsx'
 import { installPluginControlsStyles } from '../client/plugin-controls-styles.ts'
 import { OFFICIAL_PLUGIN_INDEX } from '../upstream-family-labels.ts'
+import { OFFLINE_PLUGIN_PAGES } from '../offline-plugins.ts'
 import './onboarding.css'
 import emblemArtwork from '../../build/app-icon.icon/Assets/systemyuan.svg'
 import classicEmblemArtwork from '../../build/classic/app-icon.icon/Assets/DeepSeek.svg'
@@ -34,6 +35,7 @@ export function Onboarding({ state, locale, bridge }: { state: Pick<DesktopState
   const [market, setMarket] = useState<Market>(state.features.market ? 'community' : 'dsh')
   const [officialMarket, setOfficialMarket] = useState(Boolean(state.features.officialMarket))
   const [remote, setRemote] = useState(state.features.remoteControl)
+  const [offlinePlugins, setOfflinePlugins] = useState<string[]>(state.features.offlinePlugins ?? [])
   const [computerUse, setComputerUse] = useState(state.onboardingComputerUse ?? false)
   const [browserAccess, setBrowserAccess] = useState(state.preferences?.browserAccess ?? false)
   const [networkExposure, setNetworkExposure] = useState<'loopback' | 'lan'>(state.preferences?.browserAccess && state.preferences?.networkExposure === 'lan' ? 'lan' : 'loopback')
@@ -46,12 +48,20 @@ export function Onboarding({ state, locale, bridge }: { state: Pick<DesktopState
   const mounted = useRef(true)
   const animation = useRef<Animation | undefined>(undefined)
   const disabled = busy || transitioning
-  const steps = [t('欢迎', 'Welcome'), t('插件市场', 'Plugin market'), t('远程控制', 'Remote control'), t('Computer Use（Next）', 'Computer Use (Next)'), t('浏览器访问', 'Browser access'), t('恢复模式', 'Recovery')]
+  // The bundled-plugin pages sit right after the market page; the later pages keep their own order.
+  const firstOfflinePage = 2
+  const lastOfflinePage = firstOfflinePage + OFFLINE_PLUGIN_PAGES.length - 1
+  const remotePage = lastOfflinePage + 1
+  const computerUsePage = remotePage + 1
+  const browserAccessPage = computerUsePage + 1
+  const recoveryPage = browserAccessPage + 1
+  const steps = [t('欢迎', 'Welcome'), t('插件市场', 'Plugin market'), ...OFFLINE_PLUGIN_PAGES.map(page => t(page.title.zh, page.title.en)), t('远程控制', 'Remote control'), t('Computer Use（Next）', 'Computer Use (Next)'), t('浏览器访问', 'Browser access'), t('恢复模式', 'Recovery')]
   const lastPage = steps.length - 1
-  const titles = [t('欢迎使用\n系统院智能体', 'Welcome to\nSystemYuan'), t('用插件，\n拓展更多可能。', 'Make room\nfor more possibilities.'), t('离开电脑，\n也能继续。', 'Keep going.\nAway from your desk.'), t('让 AI 帮你\n操作电脑。', 'Let AI work\non your desktop.'), t('在浏览器中，\n也能打开。', 'Open in a browser,\nwhen you need to.'), t('遇到问题，\n从这里恢复。', 'A way back,\nwhen you need it.')]
+  const titles = [t('欢迎使用\n系统院智能体', 'Welcome to\nSystemYuan'), t('用插件，\n拓展更多可能。', 'Make room\nfor more possibilities.'), t('随装随用，\n离线也从容。', 'Bundled and ready,\noffline too.'), t('少点几下，\n多办点事。', 'Fewer clicks,\nmore done.'), t('离开电脑，\n也能继续。', 'Keep going.\nAway from your desk.'), t('让 AI 帮你\n操作电脑。', 'Let AI work\non your desktop.'), t('在浏览器中，\n也能打开。', 'Open in a browser,\nwhen you need to.'), t('遇到问题，\n从这里恢复。', 'A way back,\nwhen you need it.')]
   const descriptions = [
     t(`为 Profile「${state.selected}」选好常用功能。\n几步设置，就可以开始。`, `Set up the essentials for Profile “${state.selected}”.\nA few choices, then you’re ready to go.`),
     t(`选择一个插件市场，浏览和安装社区插件；\n或配置${OFFICIAL_PLUGIN_INDEX.title.zh}。\n也可以暂不开启，以后在插件页面调整。`, `Choose a market to browse and install community plugins,\nor configure "${OFFICIAL_PLUGIN_INDEX.title.en}".\nYou can also leave it off and decide later in Plugins.`),
+    ...OFFLINE_PLUGIN_PAGES.map(page => t(page.description.zh, page.description.en)),
     t('通过 Agents Anywhere，在手机、平板或其他电脑上，\n继续与你的 Agent 对话。', 'Use Agents Anywhere on your phone, tablet or another computer\nto keep the conversation going.'),
     t('查看屏幕内容，操作鼠标和键盘。\n理解截图需要支持图片输入的模型。', 'View the screen and control the mouse and keyboard.\nUnderstanding screenshots requires a model with image input.'),
     t('允许在浏览器中打开当前 Profile，\n并选择可访问的设备范围。', 'Allow browser access to the current Profile,\nand choose which devices can reach it.'),
@@ -104,6 +114,7 @@ export function Onboarding({ state, locale, bridge }: { state: Pick<DesktopState
       await bridge.command(skip ? { type: 'onboarding-skip', profile: state.selected }
         : { type: 'onboarding-complete', profile: state.selected, browserAccess, networkExposure: browserAccess ? networkExposure : 'loopback', computerUse, features: {
           market: marketEnabled && market === 'community', dshMarket: marketEnabled && market === 'dsh', ...(officialMarket ? { officialMarket: true } : {}), remoteControl: remote,
+          ...(offlinePlugins.length > 0 ? { offlinePlugins } : {}),
         } })
     } catch (error) {
       if (!mounted.current) return
@@ -147,11 +158,15 @@ export function Onboarding({ state, locale, bridge }: { state: Pick<DesktopState
             <div className="next-onboarding-toggle"><label htmlFor="onboarding-market">{t('启用插件市场', 'Enable plugin market')}</label><Switch id="onboarding-market" checked={marketEnabled} disabled={disabled} onCheckedChange={setMarketEnabled} /></div>
             <p>{t('以后也可以在插件页面开启或调整。', 'You can also enable or change this later in Plugins.')}</p>
           </div>}
-          {page === 2 && <div className="next-onboarding-option next-onboarding-reveal">
+          {page >= firstOfflinePage && page <= lastOfflinePage && <div className="next-onboarding-option next-onboarding-reveal">
+            <div className="next-onboarding-toggle"><span>{t('随安装附带的插件', 'Plugins bundled with this installation')}</span></div>
+            <p>{t('这些插件已经打包在本机，装好即可用，不需要联网下载。默认全部关闭，勾选后随 Profile 一起启用。', 'These plugins ship with this installation and need no download. All of them start switched off; pick the ones you want.')}</p>
+          </div>}
+          {page === remotePage && <div className="next-onboarding-option next-onboarding-reveal">
             <div className="next-onboarding-toggle"><label htmlFor="onboarding-remote">{t('启用远程控制', 'Enable remote control')}</label><Switch id="onboarding-remote" checked={remote} disabled={disabled} onCheckedChange={setRemote} /></div>
             <p>{t('完成后，在侧边栏的“远程控制”中登录并配对。', 'After setup, sign in and pair your device in “Remote Control” in the sidebar.')}</p>
           </div>}
-          {page === 3 && <div className="next-onboarding-option next-onboarding-reveal">
+          {page === computerUsePage && <div className="next-onboarding-option next-onboarding-reveal">
             <div className="next-onboarding-toggle">
               <label htmlFor="onboarding-computer-use">{t('启用 Computer Use（Next）', 'Enable Computer Use (Next)')}</label>
               <div className="next-onboarding-option-actions">
@@ -163,7 +178,7 @@ export function Onboarding({ state, locale, bridge }: { state: Pick<DesktopState
             </div>
             <p>{t('通过“权限设置”管理系统权限，也可以稍后在插件页面调整。', 'Manage system permissions in “Permission settings”. You can also change these settings later in Plugins.')}</p>
           </div>}
-          {page === 4 && <div className="next-onboarding-option next-onboarding-reveal">
+          {page === browserAccessPage && <div className="next-onboarding-option next-onboarding-reveal">
             <div className="next-onboarding-toggle"><label htmlFor="onboarding-browser-access">{t('允许在浏览器中打开', 'Allow opening this Profile in a browser')}</label><Switch id="onboarding-browser-access" checked={browserAccess} disabled={disabled} onCheckedChange={checked => { setBrowserAccess(checked); if (!checked) setNetworkExposure('loopback') }} /></div>
             <p>{t('选择仅允许这台电脑访问，或允许同一局域网中的其他设备通过 HTTPS 访问。', 'Allow access from this computer only, or from other devices on the same local network over HTTPS.')}</p>
           </div>}
@@ -186,11 +201,23 @@ export function Onboarding({ state, locale, bridge }: { state: Pick<DesktopState
               </label>
             </RadioGroup>
           </div>}
-          {page === 2 && <figure className="next-onboarding-devices" aria-hidden="true">
+          {page >= firstOfflinePage && page <= lastOfflinePage && <div className="next-onboarding-plugins" aria-label={steps[page]}>
+            {OFFLINE_PLUGIN_PAGES[page - firstOfflinePage]!.plugins.map(plugin => {
+              const enabled = offlinePlugins.includes(plugin.name)
+              return <div className="next-onboarding-plugin" data-enabled={enabled} key={plugin.name}>
+                <span className="next-onboarding-choice-copy">
+                  <strong>{t(plugin.title.zh, plugin.title.en)}</strong>
+                  <span>{t(plugin.description.zh, plugin.description.en)}</span>
+                </span>
+                <Switch id={`offline-plugin-${plugin.name}`} aria-label={t(plugin.title.zh, plugin.title.en)} checked={enabled} disabled={disabled} onCheckedChange={checked => setOfflinePlugins(current => checked ? [...current, plugin.name] : current.filter(name => name !== plugin.name))} />
+              </div>
+            })}
+          </div>}
+          {page === remotePage && <figure className="next-onboarding-devices" aria-hidden="true">
             <img className="next-onboarding-tablet" src={tabletArtwork} width="1500" height="1067" alt="" draggable={false} />
             <img className="next-onboarding-phone" src={phoneArtwork} width="720" height="1487" alt="" draggable={false} />
           </figure>}
-          {page === 3 && <figure className="next-onboarding-computer" data-enabled={computerUse} aria-hidden="true">
+          {page === computerUsePage && <figure className="next-onboarding-computer" data-enabled={computerUse} aria-hidden="true">
             <div className="next-onboarding-screen">
               <div className="next-onboarding-screen-toolbar"><i /><i /><i /></div>
               <div className="next-onboarding-screen-content">
@@ -201,7 +228,7 @@ export function Onboarding({ state, locale, bridge }: { state: Pick<DesktopState
             </div>
             <figcaption><span><Scan />{t('查看', 'See')}</span><span><MousePointer2 />{t('点击', 'Click')}</span><span><Keyboard />{t('输入', 'Type')}</span></figcaption>
           </figure>}
-          {page === 4 && <RadioGroup aria-label={t('网络访问范围', 'Network access')} value={browserAccess ? networkExposure : 'loopback'} disabled={disabled || !browserAccess} onValueChange={value => {
+          {page === browserAccessPage && <RadioGroup aria-label={t('网络访问范围', 'Network access')} value={browserAccess ? networkExposure : 'loopback'} disabled={disabled || !browserAccess} onValueChange={value => {
             if (!browserAccess || disabled || confirmingLan.current) return
             if (value === 'lan') {
               if (networkExposure === 'lan') return
@@ -224,7 +251,7 @@ export function Onboarding({ state, locale, bridge }: { state: Pick<DesktopState
               </label>
             })}
           </RadioGroup>}
-          {page === 5 && <div className="next-onboarding-recovery">
+          {page === recoveryPage && <div className="next-onboarding-recovery">
             <h2 className="next-onboarding-recovery-title"><LifeBuoy aria-hidden="true" />{t('恢复助手', 'Recovery Assistant')}</h2>
             <ol>
               <li><strong>{t('打开恢复助手', 'Open the recovery assistant')}</strong><p>{t('托盘菜单 → 恢复助手。也可以在设置的“重启”菜单中选择进入恢复模式，或在桌面设置的“诊断与恢复”中打开。', 'Choose Recovery Assistant in the tray menu, restart into recovery from the Restart menu in Settings, or open it from Diagnostics in Desktop settings.')}</p></li>
