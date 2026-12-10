@@ -5,20 +5,6 @@
     "@deepseek-ai/cordis": "4.2.0-alpha.3"
   },
   "plugins": {
-    "dsh-archived-open": {
-      "repository": "https://github.com/gpboyer2/dsh-archived-open.git",
-      "branch": "main",
-      "commit": "81f415aa10ce8022e6854635bea8dfb61c0bdb48",
-      "packageDirectory": ".",
-      "sourceVersion": "0.1.0",
-      "desktopVersion": "0.1.0-desktop.c81f415aa10ce.r4019cb76",
-      "artifact": "dsh-archived-open-0.1.0-desktop.c81f415aa10ce.r4019cb76.tgz",
-      "sha256": "2c30f937378e7851256c822c89800582040da1c91ce0e1e5bcc47cb08f924d58",
-      "sourceChecks": [
-        "2 shipped scripts parsed",
-        "host entry imported successfully"
-      ]
-    },
     "dsh-finish-line": {
       "repository": "https://github.com/gpboyer2/dsh-finish-line.git",
       "branch": "main",
@@ -58,34 +44,6 @@
       "sha256": "2b2462039611c4e4b13f4220bc11e521f78e00ec6abf1b0902475b50de878fe4",
       "sourceChecks": [
         "13 shipped scripts parsed",
-        "host entry imported successfully"
-      ]
-    },
-    "dsh-toolcall-text-guard": {
-      "repository": "https://github.com/gpboyer2/dsh-toolcall-text-guard.git",
-      "branch": "main",
-      "commit": "887985557a1faac8a08a903d1d607c007a92137e",
-      "packageDirectory": ".",
-      "sourceVersion": "0.1.0",
-      "desktopVersion": "0.1.0-desktop.c887985557a1f.r4019cb76",
-      "artifact": "dsh-toolcall-text-guard-0.1.0-desktop.c887985557a1f.r4019cb76.tgz",
-      "sha256": "8d25c8523a998797a38494a369b12881e700e3f50e780a74d5260f7dcf20dbb0",
-      "sourceChecks": [
-        "1 shipped scripts parsed",
-        "host entry imported successfully"
-      ]
-    },
-    "dsh-web-fetch-open": {
-      "repository": "https://github.com/gpboyer2/dsh-web-fetch-open.git",
-      "branch": "main",
-      "commit": "2886550eb5d1104d38880743a1101ea54415c06f",
-      "packageDirectory": ".",
-      "sourceVersion": "1.0.1",
-      "desktopVersion": "1.0.1-desktop.c2886550eb5d1.r4019cb76",
-      "artifact": "dsh-web-fetch-open-1.0.1-desktop.c2886550eb5d1.r4019cb76.tgz",
-      "sha256": "1e0cbb25c2f8b340d5bd54f86b52f9834a48908cb24d1dcbbf64a827d8c67dc9",
-      "sourceChecks": [
-        "1 shipped scripts parsed",
         "host entry imported successfully"
       ]
     }

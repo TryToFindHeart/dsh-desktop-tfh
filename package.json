@@ -1595,12 +1595,9 @@
     "dshmarket@npm:1.86.1": "patch:dshmarket@npm%3A1.86.1#./.yarn/patches/dshmarket-desktop.patch",
     "@agents-anywhere/dsh-organize": "file:vendor/dsh-organize/agents-anywhere-dsh-organize-0.1.0-desktop.ca079f298b4b8.rb01f0359.tgz",
     "@agents-anywhere/dsh-agent-bridge": "file:vendor/dsh-agent-bridge/agents-anywhere-dsh-agent-bridge-1.0.0-desktop.cb5b8c4f49fc0.r4bb6505a.tgz",
-    "dsh-archived-open": "file:vendor/offline-plugins/dsh-archived-open-0.1.0-desktop.c81f415aa10ce.r4019cb76.tgz",
     "dsh-finish-line": "file:vendor/offline-plugins/dsh-finish-line-0.1.0-desktop.cb0e7148c3cbb.r4019cb76.tgz",
     "dsh-schedule-later": "file:vendor/offline-plugins/dsh-schedule-later-0.8.3-zh.1.desktop.c5bdfe6eeb536.r4019cb76.tgz",
-    "dsh-session-manager": "file:vendor/offline-plugins/dsh-session-manager-0.7.13-desktop.ca38272a00965.r4019cb76.tgz",
-    "dsh-toolcall-text-guard": "file:vendor/offline-plugins/dsh-toolcall-text-guard-0.1.0-desktop.c887985557a1f.r4019cb76.tgz",
-    "dsh-web-fetch-open": "file:vendor/offline-plugins/dsh-web-fetch-open-1.0.1-desktop.c2886550eb5d1.r4019cb76.tgz"
+    "dsh-session-manager": "file:vendor/offline-plugins/dsh-session-manager-0.7.13-desktop.ca38272a00965.r4019cb76.tgz"
   },
   "dependenciesMeta": {
     "@deepseek-ai/dsh-subprocess-local": {

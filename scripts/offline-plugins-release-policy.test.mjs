@@ -68,7 +68,7 @@ function fixture(t, version = desktopVersion) {
   return { root, patch, plugins }
 }
 
-test('accepts the vendored release for all six plugins in Beta and Next', t => {
+test('accepts the vendored release for all three plugins in Beta and Next', t => {
   const { root } = fixture(t)
   const provenance = assertPreparedOfflinePluginsRelease(root, commits)
   assert.equal(Object.keys(provenance.plugins).length, OFFLINE_PLUGIN_PACKAGES.length)
@@ -87,10 +87,10 @@ test('rejects an artifact version stamped with a different commit', t => {
   assert.throws(() => assertPreparedOfflinePluginsRelease(root, commits), /artifact version does not identify the selected commit/)
 })
 
-test('rejects provenance that omits one of the six plugins', t => {
+test('rejects provenance that omits one of the three plugins', t => {
   const { root, patch } = fixture(t)
-  patch(`${OFFLINE_PLUGIN_VENDOR_DIRECTORY}/provenance.json`, data => { delete data.plugins['dsh-archived-open'] })
-  assert.throws(() => assertPreparedOfflinePluginsRelease(root, commits), /dsh-archived-open has no provenance entry/)
+  patch(`${OFFLINE_PLUGIN_VENDOR_DIRECTORY}/provenance.json`, data => { delete data.plugins['dsh-finish-line'] })
+  assert.throws(() => assertPreparedOfflinePluginsRelease(root, commits), /dsh-finish-line has no provenance entry/)
 })
 
 test('rejects an unexpected repository source', t => {
@@ -101,7 +101,7 @@ test('rejects an unexpected repository source', t => {
 
 test('rejects an artifact path that escapes the vendor directory', t => {
   const { root, patch } = fixture(t)
-  patch(`${OFFLINE_PLUGIN_VENDOR_DIRECTORY}/provenance.json`, data => { data.plugins['dsh-toolcall-text-guard'].artifact = '../evil.tgz' })
+  patch(`${OFFLINE_PLUGIN_VENDOR_DIRECTORY}/provenance.json`, data => { data.plugins['dsh-finish-line'].artifact = '../evil.tgz' })
   assert.throws(() => assertPreparedOfflinePluginsRelease(root, commits), /has an invalid artifact path/)
 })
 
@@ -120,9 +120,9 @@ test('rejects a workspace pinning an older plugin artifact', t => {
 test('rejects a workspace that forgot to list an optional bundle', t => {
   const { root, patch } = fixture(t)
   patch('dsh-plugin-desktop-beta/package.json', data => {
-    data.dsh.optionalBundles = data.dsh.optionalBundles.filter(name => name !== 'dsh-web-fetch-open')
+    data.dsh.optionalBundles = data.dsh.optionalBundles.filter(name => name !== 'dsh-session-manager')
   })
-  assert.throws(() => assertPreparedOfflinePluginsRelease(root, commits), /does not list dsh-web-fetch-open as an optional bundle/)
+  assert.throws(() => assertPreparedOfflinePluginsRelease(root, commits), /does not list dsh-session-manager as an optional bundle/)
 })
 
 test('rejects stale installed code despite updated manifests and provenance', t => {
