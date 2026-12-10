@@ -5,7 +5,7 @@ import { createRequire } from 'node:module'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { packageDirectory } from '../../dsh-plugin-desktop/scripts/package-dir.mjs'
-import { createLinuxPackageOptions, packageLinuxArtifacts, packageLinuxPortable } from '../../dsh-plugin-desktop/scripts/package-linux.ts'
+import { createLinuxPackageOptions, packageLinuxArtifacts } from '../../dsh-plugin-desktop/scripts/package-linux.ts'
 import { releaseMac } from '../../dsh-plugin-desktop/scripts/release-mac.ts'
 import { adaptMacReleaseEnvironment, assertMacReleaseReady, withoutMacReleaseSecrets } from '../../dsh-plugin-desktop/scripts/release-preflight.ts'
 import { packageMacSmoke } from '../../dsh-plugin-desktop/scripts/package-mac.ts'
@@ -172,6 +172,6 @@ if (mode === 'dir') {
   await prepareInterpreters()
   const linuxOptions = createLinuxPackageOptions()
   // The interpreter payload and the archive audit follow the host CPU, so both Linux CPUs package natively.
-  await packageLinuxArtifacts({ ...linuxOptions, supportedArchs: ['x64', 'arm64'], targets: linuxPackageTargets(process.env), env: { ...linuxOptions.env, DSH_PACKAGE_VERIFY_MODE: 'linux' }, desktopRoot, workspaceRoot, run, prepareRuntime,
-    verifier: join(desktopRoot, 'scripts/verify-win-installer.ts'), packagePortable: packageLinuxPortable })
+  packageLinuxArtifacts({ ...linuxOptions, supportedArchs: ['x64', 'arm64'], targets: linuxPackageTargets(process.env), env: { ...linuxOptions.env, DSH_PACKAGE_VERIFY_MODE: 'linux' }, desktopRoot, workspaceRoot, run, prepareRuntime,
+    verifier: join(desktopRoot, 'scripts/verify-win-installer.ts') })
 } else throw new Error('Expected dir, mac, mac-smoke, win, win-portable or linux')

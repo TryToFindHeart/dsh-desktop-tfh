@@ -1,11 +1,9 @@
 /** Build an unsigned Linux AppImage and Debian package for the host CPU on a native Linux host. */
 
 import { spawnSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { dirname, join, resolve } from 'node:path'
+import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { create as createTar } from 'tar'
 import { prepareFsExtForElectron } from './prepare-fs-ext.ts'
 import { electronBuilderEnvironment } from './electron-builder-environment.ts'
 import { prepareDesktopInterpreters, verifyPreparedDesktopRuntime } from './prepare-runtime.ts'
@@ -40,51 +38,8 @@ export function linuxCompressionOverride(
   return value
 }
 
-/** Directory electron-builder unpacks one Linux application into below its output directory. */
-export function linuxUnpackedDirectory(architecture: string): string {
-  return architecture === 'arm64' ? 'linux-arm64-unpacked' : 'linux-unpacked'
-}
-
-/** Executable name electron-builder writes inside the unpacked Linux application directory. */
-export const LINUX_APPLICATION_EXECUTABLE = 'dsh-desktop-beta'
-
 /** Electron Builder Linux target an edition can build. */
 export type LinuxPackageTarget = 'AppImage' | 'deb'
-
-/**
- * Archive the unpacked Linux application directory into a portable `<name>.tar.gz`, so a user can
- * extract it anywhere and run the executable without installing the Debian package.
- * @param options - Packaging root, product version and host architecture to archive.
- * @returns The absolute path of the written archive.
- */
-export async function packageLinuxPortable({
-  desktopRoot,
-  version,
-  architecture,
-}: {
-  readonly desktopRoot: string
-  readonly version: string
-  readonly architecture: string
-}): Promise<string> {
-  const distDir = join(desktopRoot, 'dist')
-  const directory = linuxUnpackedDirectory(architecture)
-  const archiveName = `SystemYuan-${version}-${architecture}-portable.tar.gz`
-  const archivePath = join(distDir, archiveName)
-  await createTar(
-    {
-      gzip: true,
-      cwd: distDir,
-      file: archivePath,
-      portable: true,
-      // Keep the top-level application directory so extracting creates it rather than splattering
-      // the tree into the current working directory.
-      noDirRecurse: false,
-    },
-    [directory],
-  )
-  return archivePath
-}
-
 
 /** Injectable native Linux packaging boundary used by focused tests. */
 export interface LinuxPackageOptions {
@@ -104,14 +59,12 @@ export interface LinuxPackageOptions {
   readonly desktopRoot: string
   /** Absolute electron-builder CLI module. */
   readonly builderCli: string
-  /** Package targets to build; the AppImage and the Debian package by default. */
+  /** Electron Builder targets in build order; the AppImage and the Debian package by default. */
   readonly targets?: readonly LinuxPackageTarget[]
   /** Prepare platform-specific native runtime dependencies before packaging. */
   readonly prepareRuntime: () => void
   /** Absolute packaged-artifact verification script. */
   readonly verifier: string
-  /** Writes the portable `<name>.tar.gz` from the unpacked application directory; omitted to skip it. */
-  readonly packagePortable?: (options: { readonly desktopRoot: string; readonly version: string; readonly architecture: string }) => Promise<string>
   /** Node executable used to run package-local scripts. */
   readonly nodeExecutable: string
   /** Execute one packaging command. */
@@ -198,9 +151,9 @@ function assertLinuxPackageHost(options: LinuxPackageOptions): void {
 }
 
 /** Run the gates and package the unsigned Linux AppImage and Debian package for the host CPU. */
-export async function packageLinuxArtifacts(
+export function packageLinuxArtifacts(
   options: LinuxPackageOptions = createLinuxPackageOptions(),
-): Promise<void> {
+): void {
   assertLinuxPackageHost(options)
   const compression = linuxCompressionOverride(options.env)
   const targets = options.targets ?? ['AppImage', 'deb']
@@ -249,24 +202,13 @@ export async function packageLinuxArtifacts(
     options.desktopRoot,
     cleanEnvironment,
   )
-  // `DSH_LINUX_PORTABLE` adds the portable archive beside the installers. It follows the unpacked
-  // directory electron-builder just wrote, so it is produced after verification, never instead of it.
-  if (options.packagePortable) {
-    const version = (JSON.parse(readFileSync(join(options.desktopRoot, 'package.json'), 'utf8')) as { version: string }).version
-    const archive = await options.packagePortable({
-      desktopRoot: options.desktopRoot,
-      version: options.env.DSH_BETA_BUILD_VERSION ?? version,
-      architecture: options.arch,
-    })
-    options.log(`Wrote portable Linux archive ${archive}`)
-  }
 }
 
 const invokedPath = process.argv[1]
 if (invokedPath !== undefined && resolve(invokedPath) === fileURLToPath(import.meta.url)) {
   try {
     await prepareDesktopInterpreters({ desktopRoot: resolve(dirname(fileURLToPath(import.meta.url)), '..') })
-    await packageLinuxArtifacts()
+    packageLinuxArtifacts()
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error))
     process.exitCode = 1
