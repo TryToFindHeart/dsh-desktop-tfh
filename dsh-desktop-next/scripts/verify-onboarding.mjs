@@ -180,11 +180,27 @@ try {
   await page.screenshot({ path: join(screenshots, 'onboarding-official-market-macos.png') })
   await next()
   await recordNextPosition()
+  // 两页内置插件：每页三张卡片默认全关，卡片与开关沿用主流程的样式和拖拽区域。
+  for (const name of ['onboarding-official-bundled-plugins-session.png', 'onboarding-official-bundled-plugins-utility.png']) {
+    assert.equal(await shell.locator('.next-onboarding-plugin').count(), 3)
+    assert.equal(await shell.getByRole('switch').count(), 3)
+    for (const control of await shell.getByRole('switch').all()) assert.equal(await control.isChecked(), false)
+    for (const element of await shell.locator('.next-onboarding-plugin, .next-onboarding-plugin [role="switch"]').all()) {
+      assert.equal(await element.evaluate(node => getComputedStyle(node).getPropertyValue('-webkit-app-region')), 'no-drag', 'Plugin cards and switches must subtract the drag region')
+    }
+    await page.screenshot({ path: join(screenshots, name) })
+    await next()
+    await recordNextPosition()
+  }
   await shell.getByRole('switch').check()
   assert.equal(await shell.getByRole('switch').evaluate(node => getComputedStyle(node).getPropertyValue('-webkit-app-region')), 'no-drag')
   assert.equal(await shell.locator('img').evaluateAll(images => images.every(image => image.complete && image.naturalWidth > 0)), true)
   await back()
+  await back()
+  await back()
   assert.equal(await shell.getByRole('radio', { name: 'dsh-market', exact: true }).isChecked(), true)
+  await next()
+  await next()
   await next()
   assert.equal(await shell.getByRole('switch').isChecked(), true)
   await next()
@@ -226,7 +242,7 @@ try {
   await next()
   await recordNextPosition()
   assert.match(await shell.locator('.next-onboarding-recovery').innerText(), /桌面设置的“诊断与恢复”中打开/)
-  assert.equal(nextPositions.length, 6)
+  assert.equal(nextPositions.length, 8)
   const xs = nextPositions.map(pos => pos.x)
   const ys = nextPositions.map(pos => pos.y)
   assert.ok(Math.max(...xs) - Math.min(...xs) <= 1, `Primary button x drifted across pages: ${JSON.stringify(nextPositions)}`)
@@ -290,10 +306,10 @@ try {
   assert.equal(await shell.locator('h1').evaluate(heading => heading === document.activeElement), true)
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true)
   await page.screenshot({ path: join(screenshots, 'onboarding-official-next-small.png') })
-  await next(); await shell.getByRole('switch').check(); await skip()
+  await next(); await shell.getByRole('switch').first().check(); await skip()
   assert.deepEqual(standaloneCommands.at(-1), { type: 'onboarding-skip', profile: 'desktop' })
   assert.deepEqual(errors, [])
-  console.log(`Next onboarding passed in standalone pre-Host shell and official account continuation: independent native eligibility, official progress ${officialPending ? 'unfinished' : 'completed'}, state-read and save retries, six pages, artwork, the app icon choice, back navigation, choices, skip, completion, inert cleanup, and no repeat.`)
+  console.log(`Next onboarding passed in standalone pre-Host shell and official account continuation: independent native eligibility, official progress ${officialPending ? 'unfinished' : 'completed'}, state-read and save retries, eight pages, artwork, the app icon choice, back navigation, choices, skip, completion, inert cleanup, and no repeat.`)
 } catch (error) {
   console.error(errors)
   if (page) { console.error(await page.locator('body').innerText()); await page.screenshot({ path: join(screenshots, 'onboarding-failure.png') }).catch(() => {}) }

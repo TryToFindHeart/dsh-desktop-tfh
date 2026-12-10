@@ -173,7 +173,7 @@ body:has(.next-onboarding) .dshNativeFrame {
 .next-onboarding-icon-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
 /* The bundled-plugin pages list one switch per plugin. */
 .next-onboarding-plugins { display: grid; gap: 10px; }
-.next-onboarding-plugin { display: flex; align-items: center; gap: 18px; border: 1px solid var(--border); border-radius: 16px; padding: 16px 18px; background: var(--card); transition: border-color 180ms, background 180ms; }
+.next-onboarding-plugin { display: flex; align-items: center; gap: 18px; border: 1px solid var(--border); border-radius: 16px; padding: 16px 18px; background: var(--card); transition: border-color 180ms, background 180ms; -webkit-app-region: no-drag; }
 .next-onboarding-plugin[data-enabled="true"] { border-color: var(--foreground); background: var(--secondary); }
 .next-onboarding-plugin .next-onboarding-choice-copy strong { display: block; font-size: 14px; font-weight: 500; }
 .next-onboarding-plugin .next-onboarding-choice-copy > span { display: block; font-size: 12px; line-height: 1.8; color: var(--muted-foreground); margin-top: 6px; }
