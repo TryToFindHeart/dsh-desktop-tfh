@@ -16,7 +16,7 @@ import { removeLinkProjectionsSafely } from '../../dsh-plugin-desktop/src/link-p
 import { insideArchive, unpackedPath } from './asar-archive-policy.ts'
 import { PROFILE_VERSIONED_BUNDLES, PROFILE_TEMPLATES, RETIRED_PROFILE_BUNDLES, profileOverlays } from './upstream-family.ts'
 import { OFFICIAL_IM_BUNDLE } from './upstream-family-labels.ts'
-import { OFFLINE_PLUGIN_NAMES, isOfflinePluginName } from './offline-plugins.ts'
+import { DEFAULT_OFFLINE_PLUGINS, OFFLINE_PLUGIN_NAMES, isOfflinePluginName } from './offline-plugins.ts'
 
 export const NEXT_PACKAGE = fileURLToPath(new URL('../package.json', import.meta.url))
 export const WEB_BUNDLES = [...PROFILE_TEMPLATES.web!.bundles]
@@ -32,7 +32,8 @@ export const OFFICIAL_MARKET_PACKAGE = '@deepseek-ai/dsh-experimental-plugin-mar
 export interface Features { remoteControl: boolean; market: boolean; dshMarket?: boolean; officialMarket?: boolean; /** Bundled plugins the Profile enables; absent means every one of them is off. */
   offlinePlugins?: string[] }
 export interface OnboardingChoices { features: Features; computerUse: boolean }
-export const DEFAULT_FEATURES: Readonly<Features> = { remoteControl: false, market: false }
+/** SystemYuan defaults: the three bundled capabilities are always on; optional switches stay off. */
+export const DEFAULT_FEATURES: Readonly<Features> = { remoteControl: false, market: false, offlinePlugins: [...DEFAULT_OFFLINE_PLUGINS] }
 
 interface ProfileManifest {
   dsh: {

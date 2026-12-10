@@ -8,6 +8,7 @@ import { OFFICIAL_ON_DEMAND_CATALOG, ON_DEMAND_BUNDLES } from '@deepseek-ai/dsh-
 import { OPTIONAL_BUNDLES } from '../src/upstream-family.ts'
 import { AA_PACKAGE, COMMUNITY_MARKET_PACKAGE, DSH_MARKET_PACKAGE, loadNextProfile, NEXT_PACKAGE, NextProfiles, OFFICIAL_MARKET_PACKAGE, profileName, readNextProfilePatches, TOKENS_ANYWHERE_PACKAGE, WEB_BUNDLES } from '../src/profiles.ts'
 import { DEFAULT_OFFICIAL_MARKET_INDEX_URL } from '../src/profile-plugin-market.ts'
+import { DEFAULT_OFFLINE_PLUGINS } from '../src/offline-plugins.ts'
 import * as privateFiles from '../src/private-files.ts'
 import * as linkProjections from '../../dsh-plugin-desktop/src/link-projections.ts'
 
@@ -47,7 +48,7 @@ it('starts fresh homes with desktop and preserves an explicitly selected legacy 
   const legacy = manager.ensure('default')
   const original = readFileSync(join(legacy, 'package.json'), 'utf8')
   manager.ensure(manager.active)
-  expect(manager.features('desktop')).toEqual({ remoteControl: false, market: false })
+  expect(manager.features('desktop')).toEqual({ remoteControl: false, market: false, offlinePlugins: [...DEFAULT_OFFLINE_PLUGINS] })
   expect(JSON.parse(readFileSync(join(manager.directory('desktop'), 'package.json'), 'utf8')).dsh.profile.bundles)
     .not.toContain(COMMUNITY_MARKET_PACKAGE)
   expect(manager.list()).toEqual(['default', 'desktop'])
@@ -69,7 +70,7 @@ it('opens an existing Web Profile without recording a Next bundle for other laun
   const bytes = JSON.stringify(original)
   writeFileSync(path, bytes)
   expect(manager.selectable('work')).toBe(true)
-  expect(manager.features('work')).toEqual({ remoteControl: false, market: false })
+  expect(manager.features('work')).toEqual({ remoteControl: false, market: false, offlinePlugins: [...DEFAULT_OFFLINE_PLUGINS] })
   manager.select('work')
   expect(readFileSync(path, 'utf8')).toBe(bytes)
 
@@ -80,7 +81,7 @@ it('opens an existing Web Profile without recording a Next bundle for other laun
   const adopted = JSON.parse(readFileSync(path, 'utf8'))
   expect(adopted.custom).toBe('stable-setting')
   expect(adopted.dsh.profile.bundles).toEqual(original.dsh.profile.bundles)
-  expect(manager.features('work')).toEqual({ remoteControl: false, market: false })
+  expect(manager.features('work')).toEqual({ remoteControl: false, market: false, offlinePlugins: [...DEFAULT_OFFLINE_PLUGINS] })
   expect(readdirSync(manager.home)).not.toContain('recovery')
   // The only Next write is its one-time Scheduled Tasks migration marker.
   const { desktopNextScheduleBundle, ...shared } = adopted.dsh
@@ -94,13 +95,13 @@ it('isolates profile configuration and preserves existing files on ensure', () =
   const manager = profiles()
   const first = manager.ensure('desktop')
   manager.create('work')
-  expect(manager.features('work')).toEqual({ remoteControl: false, market: false })
+  expect(manager.features('work')).toEqual({ remoteControl: false, market: false, offlinePlugins: [...DEFAULT_OFFLINE_PLUGINS] })
   writeFileSync(join(first, 'cordis.patch.yml'), '# user patch\n[]\n')
   manager.ensure('desktop')
   manager.setFeatures('work', { remoteControl: true, market: false })
   manager.select('work')
   expect(new NextProfiles(manager.home).active).toBe('work')
-  expect(manager.features('desktop')).toEqual({ remoteControl: false, market: false })
+  expect(manager.features('desktop')).toEqual({ remoteControl: false, market: false, offlinePlugins: [...DEFAULT_OFFLINE_PLUGINS] })
   expect(manager.features('work')).toEqual({ remoteControl: true, market: false })
   expect(readFileSync(join(first, 'cordis.patch.yml'), 'utf8')).toBe('# user patch\n[]\n')
   expect(() => manager.create('work')).toThrow()
@@ -250,7 +251,7 @@ it('restores the original patch and leaves onboarding pending when completion ca
     expect(() => manager.finishOnboarding('desktop', { features: { market: false, remoteControl: true }, computerUse: true })).toThrow('Cannot save manifest')
     expect(readFileSync(join(dir, 'cordis.patch.yml'), 'utf8')).toBe(patch)
     expect(manager.onboardingRequired('desktop')).toBe(true)
-    expect(manager.features('desktop')).toEqual({ market: false, remoteControl: false })
+    expect(manager.features('desktop')).toEqual({ market: false, remoteControl: false, offlinePlugins: [...DEFAULT_OFFLINE_PLUGINS] })
   } finally { write.mockRestore() }
 })
 it('refuses a symlinked profile before writing outside Next home', () => {
@@ -331,7 +332,7 @@ it('reads a Profile with a BOM for the selector without rewriting it', () => {
   const path = join(manager.ensure('work'), 'package.json')
   writeFileSync(path, `\uFEFF${readFileSync(path, 'utf8')}`)
   expect(manager.selectable('work')).toBe(true)
-  expect(manager.features('work')).toEqual({ remoteControl: false, market: false })
+  expect(manager.features('work')).toEqual({ remoteControl: false, market: false, offlinePlugins: [...DEFAULT_OFFLINE_PLUGINS] })
   expect(readFileSync(path, 'utf8').startsWith('\uFEFF')).toBe(true)
 })
 it('reads a Profile selection with a BOM', () => {
@@ -481,7 +482,7 @@ it('migrates legacy switches once and preserves later official plugin selections
   const overlay = JSON.parse(readFileSync(join(dir, 'desktop-next.cordis.patch.json'), 'utf8'))
   expect(overlay).toEqual([])
   manager.create('work')
-  expect(manager.features('work')).toEqual({ market: false, remoteControl: false })
+  expect(manager.features('work')).toEqual({ market: false, remoteControl: false, offlinePlugins: [...DEFAULT_OFFLINE_PLUGINS] })
 })
 
 it('never reselects a disabled dependency across a feature change', () => {

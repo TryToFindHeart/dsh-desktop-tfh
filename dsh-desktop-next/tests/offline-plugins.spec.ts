@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 import { NEXT_PACKAGE, NextProfiles, parseFeatures } from '../src/profiles.ts'
-import { OFFLINE_PLUGIN_NAMES, OFFLINE_PLUGIN_PAGES, isOfflinePluginName, offlinePlugin } from '../src/offline-plugins.ts'
+import { DEFAULT_OFFLINE_PLUGINS, OFFLINE_PLUGIN_NAMES, OFFLINE_PLUGIN_PAGES, isOfflinePluginName, offlinePlugin } from '../src/offline-plugins.ts'
 
 const roots: string[] = []
 function profiles() { const home = mkdtempSync(join(tmpdir(), 'dsh-offline-plugins-')); roots.push(home); return new NextProfiles(home) }
@@ -14,11 +14,12 @@ const vendorDirectory = join(dirname(NEXT_PACKAGE), '..', 'vendor', 'offline-plu
 const bundlesOf = (manager: NextProfiles) =>
   (JSON.parse(readFileSync(join(manager.directory('desktop'), 'package.json'), 'utf8')) as { dsh: { profile: { bundles: string[] } } }).dsh.profile.bundles
 
-it('offers two setup pages of three bundled plugins each', () => {
-  expect(OFFLINE_PLUGIN_PAGES).toHaveLength(2)
-  expect(OFFLINE_PLUGIN_PAGES.map(page => page.plugins.length)).toEqual([3, 3])
-  expect(OFFLINE_PLUGIN_NAMES).toHaveLength(6)
-  expect(new Set(OFFLINE_PLUGIN_NAMES).size).toBe(6)
+it('offers one setup page of three bundled plugins, all enabled by default', () => {
+  expect(OFFLINE_PLUGIN_PAGES).toHaveLength(1)
+  expect(OFFLINE_PLUGIN_PAGES.map(page => page.plugins.length)).toEqual([3])
+  expect(OFFLINE_PLUGIN_NAMES).toHaveLength(3)
+  expect(new Set(OFFLINE_PLUGIN_NAMES).size).toBe(3)
+  expect([...DEFAULT_OFFLINE_PLUGINS]).toEqual([...OFFLINE_PLUGIN_NAMES])
   for (const page of OFFLINE_PLUGIN_PAGES) {
     expect(page.id).toBeTruthy()
     expect(page.title.zh).toBeTruthy()
@@ -36,17 +37,17 @@ it('offers two setup pages of three bundled plugins each', () => {
   }
 })
 
-it('leaves every bundled plugin switched off until the Profile asks for it', () => {
+it('enables every bundled plugin for a new Profile without asking the user', () => {
   const manager = profiles()
   manager.ensure('desktop')
-  expect(manager.features('desktop')).toEqual({ remoteControl: false, market: false })
-  expect(bundlesOf(manager).filter(bundle => OFFLINE_PLUGIN_NAMES.includes(bundle))).toEqual([])
+  expect(manager.features('desktop')).toEqual({ remoteControl: false, market: false, offlinePlugins: [...DEFAULT_OFFLINE_PLUGINS] })
+  expect(bundlesOf(manager).filter(bundle => OFFLINE_PLUGIN_NAMES.includes(bundle))).toEqual([...DEFAULT_OFFLINE_PLUGINS])
 })
 
-it('records the chosen bundled plugins in the Profile manifest and reads them back', () => {
+it('records an explicit bundled-plugin selection in the Profile manifest and reads it back', () => {
   const manager = profiles()
   manager.ensure('desktop')
-  const chosen = ['dsh-session-manager', 'dsh-web-fetch-open']
+  const chosen = ['dsh-session-manager', 'dsh-finish-line']
   manager.setFeatures('desktop', { remoteControl: false, market: false, offlinePlugins: chosen })
   expect(manager.features('desktop')).toEqual({ remoteControl: false, market: false, offlinePlugins: chosen })
   expect(bundlesOf(manager)).toEqual(expect.arrayContaining(chosen))
