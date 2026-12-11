@@ -16,9 +16,12 @@ export const OFFLINE_PLUGIN_VENDOR_DIRECTORY = 'vendor/offline-plugins'
 
 /** Upstream sources of the plugins that ship with the desktop installation. */
 export const OFFLINE_PLUGIN_REPOSITORIES = {
+  'dsh-archived-open': 'https://github.com/gpboyer2/dsh-archived-open.git',
   'dsh-finish-line': 'https://github.com/gpboyer2/dsh-finish-line.git',
   'dsh-schedule-later': 'https://github.com/gpboyer2/dsh-schedule-later.git',
   'dsh-session-manager': 'https://github.com/hkkz9522/dsh-session-manager.git',
+  'dsh-toolcall-text-guard': 'https://github.com/gpboyer2/dsh-toolcall-text-guard.git',
+  'dsh-web-fetch-open': 'https://github.com/gpboyer2/dsh-web-fetch-open.git',
 }
 
 export const OFFLINE_PLUGIN_PACKAGES = Object.keys(OFFLINE_PLUGIN_REPOSITORIES)

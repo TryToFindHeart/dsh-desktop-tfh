@@ -32,7 +32,7 @@ corepack yarn check   # 完整 headless gate：构建、类型检查、测试与
 corepack yarn dev     # 有图形环境时启动应用（快速本地迭代可用 corepack yarn fast:dev）
 ```
 
-在 Windows 上运行 `yarn check`、`yarn build` 或打包命令需要 Visual Studio C++ Build Tools（MSVC + Windows SDK，用于编译 Beta/Next 的原生 Office 预览共享纹理模块），Windows 打包还需要 .NET 10 SDK；使用 `yarn dev` 或 `yarn fast:dev` 进行本地开发时，如未安装这些工具链会自动回退并继续启动。
+在 Windows 上运行 `yarn check`、`yarn build` 或打包命令需要 Visual Studio C++ Build Tools（MSVC + Windows SDK，用于编译 Beta/Next 的原生 Office 预览共享纹理模块）；使用 `yarn dev` 或 `yarn fast:dev` 进行本地开发时，如未安装这些工具链会自动回退并继续启动。
 
 ### 仓库边界（开始前务必了解）
 

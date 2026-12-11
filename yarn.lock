@@ -18688,6 +18688,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"dsh-archived-open@file:vendor/offline-plugins/dsh-archived-open-0.1.0-desktop.c81f415aa10ce.r4019cb76.tgz::locator=deepseek-harness-desktop%40workspace%3A.":
+  version: 0.1.0-desktop.c81f415aa10ce.r4019cb76
+  resolution: "dsh-archived-open@file:vendor/offline-plugins/dsh-archived-open-0.1.0-desktop.c81f415aa10ce.r4019cb76.tgz#vendor/offline-plugins/dsh-archived-open-0.1.0-desktop.c81f415aa10ce.r4019cb76.tgz::hash=97f04d&locator=deepseek-harness-desktop%40workspace%3A."
+  peerDependencies:
+    "@deepseek-ai/cordis": 4.2.0-alpha.3
+  checksum: 10c0/f3cbee55c59885e6424840dac464219ebff07473c409b2d500f55c1d413385cd2eb98ce7f19be8b2e1d9c0dd70a928195bd06de7c4dfbfbe447f3b785fc260a4
+  languageName: node
+  linkType: hard
+
 "dsh-community-fabric@workspace:dsh-community-fabric":
   version: 0.0.0-use.local
   resolution: "dsh-community-fabric@workspace:dsh-community-fabric"
@@ -19118,10 +19127,13 @@ __metadata:
     class-variance-authority: "npm:^0.7.1"
     clsx: "npm:^2.1.1"
     diff: "npm:^9.0.0"
+    dsh-archived-open: "file:../vendor/offline-plugins/dsh-archived-open-0.1.0-desktop.c81f415aa10ce.r4019cb76.tgz"
     dsh-community-market: "npm:0.1.0-dev.0"
     dsh-finish-line: "file:../vendor/offline-plugins/dsh-finish-line-0.1.0-desktop.cb0e7148c3cbb.r4019cb76.tgz"
     dsh-schedule-later: "file:../vendor/offline-plugins/dsh-schedule-later-0.8.3-zh.1.desktop.c5bdfe6eeb536.r4019cb76.tgz"
     dsh-session-manager: "file:../vendor/offline-plugins/dsh-session-manager-0.7.13-desktop.ca38272a00965.r4019cb76.tgz"
+    dsh-toolcall-text-guard: "file:../vendor/offline-plugins/dsh-toolcall-text-guard-0.1.0-desktop.c887985557a1f.r4019cb76.tgz"
+    dsh-web-fetch-open: "file:../vendor/offline-plugins/dsh-web-fetch-open-1.0.1-desktop.c2886550eb5d1.r4019cb76.tgz"
     dshmarket: "npm:1.86.1"
     electron: "npm:44.11.5"
     electron-builder: "npm:26.15.7"
@@ -19410,10 +19422,13 @@ __metadata:
     class-variance-authority: "npm:^0.7.1"
     clsx: "npm:^2.1.1"
     diff: "npm:^9.0.0"
+    dsh-archived-open: "file:../vendor/offline-plugins/dsh-archived-open-0.1.0-desktop.c81f415aa10ce.r4019cb76.tgz"
     dsh-community-market: "npm:0.1.0-dev.0"
     dsh-finish-line: "file:../vendor/offline-plugins/dsh-finish-line-0.1.0-desktop.cb0e7148c3cbb.r4019cb76.tgz"
     dsh-schedule-later: "file:../vendor/offline-plugins/dsh-schedule-later-0.8.3-zh.1.desktop.c5bdfe6eeb536.r4019cb76.tgz"
     dsh-session-manager: "file:../vendor/offline-plugins/dsh-session-manager-0.7.13-desktop.ca38272a00965.r4019cb76.tgz"
+    dsh-toolcall-text-guard: "file:../vendor/offline-plugins/dsh-toolcall-text-guard-0.1.0-desktop.c887985557a1f.r4019cb76.tgz"
+    dsh-web-fetch-open: "file:../vendor/offline-plugins/dsh-web-fetch-open-1.0.1-desktop.c2886550eb5d1.r4019cb76.tgz"
     dshmarket: "npm:1.86.1"
     electron: "npm:44.11.5"
     electron-builder: "npm:26.15.7"
@@ -19716,6 +19731,24 @@ __metadata:
   peerDependencies:
     "@deepseek-ai/cordis": 4.2.0-alpha.3
   checksum: 10c0/06365e332bea3d47774e415382ab7285762b653adafedcb20b773b8c437c89ae750e07daa7807e3c8a1eea51b0d30d71b06f2d170b628426146fde95d03c237b
+  languageName: node
+  linkType: hard
+
+"dsh-toolcall-text-guard@file:vendor/offline-plugins/dsh-toolcall-text-guard-0.1.0-desktop.c887985557a1f.r4019cb76.tgz::locator=deepseek-harness-desktop%40workspace%3A.":
+  version: 0.1.0-desktop.c887985557a1f.r4019cb76
+  resolution: "dsh-toolcall-text-guard@file:vendor/offline-plugins/dsh-toolcall-text-guard-0.1.0-desktop.c887985557a1f.r4019cb76.tgz#vendor/offline-plugins/dsh-toolcall-text-guard-0.1.0-desktop.c887985557a1f.r4019cb76.tgz::hash=9a272a&locator=deepseek-harness-desktop%40workspace%3A."
+  peerDependencies:
+    "@deepseek-ai/cordis": 4.2.0-alpha.3
+  checksum: 10c0/47a7cb1ba44a47fec5b9f9eaba9779c1fee1a71ff1f0f37c8c5783d32947ffc8a6b047c534a804e9bb36ead72e800a1f455ff7c56441aa4f313fdaa2fc601b33
+  languageName: node
+  linkType: hard
+
+"dsh-web-fetch-open@file:vendor/offline-plugins/dsh-web-fetch-open-1.0.1-desktop.c2886550eb5d1.r4019cb76.tgz::locator=deepseek-harness-desktop%40workspace%3A.":
+  version: 1.0.1-desktop.c2886550eb5d1.r4019cb76
+  resolution: "dsh-web-fetch-open@file:vendor/offline-plugins/dsh-web-fetch-open-1.0.1-desktop.c2886550eb5d1.r4019cb76.tgz#vendor/offline-plugins/dsh-web-fetch-open-1.0.1-desktop.c2886550eb5d1.r4019cb76.tgz::hash=a21593&locator=deepseek-harness-desktop%40workspace%3A."
+  peerDependencies:
+    "@deepseek-ai/cordis": 4.2.0-alpha.3
+  checksum: 10c0/081e31e8b6ec92ba1f90b212cc34444638eaa197ae0d3560e419dd136b179913d9034cc7e1632cc62b333c0ae0492f50a838834158f43627c27804673ce3dd48
   languageName: node
   linkType: hard
 

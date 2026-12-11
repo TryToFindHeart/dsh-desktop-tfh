@@ -1,9 +1,9 @@
 /**
- * The official Computer Use bundle on the Computer Use (Next) page, shown as macOS Computer Use or Windows Computer Use
- * after the platform whose provider it loads: a row that switches the bundle through the official plugin manager, reports
- * whether that provider runs and, while the bundle is on, opens the bundle's own page. A Profile that lacks the bundle
- * downloads and installs the version the plugin manager offers when switched on, as the official Plugins page does; the
- * page leaves the row out on platforms the bundle has no provider for.
+ * The official Computer Use bundle on the Computer Use (Next) page: a row that switches the bundle through the official
+ * plugin manager, reports whether its macOS provider runs and, while the bundle is on, opens the bundle's own page. A
+ * Profile that lacks the bundle downloads and installs the version the plugin manager offers when switched on, as the
+ * official Plugins page does. The page leaves the row out where the Host reports no provider, which includes Windows
+ * and Linux: the experimental Windows provider is not shipped.
  * src/client/computer-use.tsx consumes it as `useOfficialComputerUse` from src/client/upstream-family.tsx.
  */
 import { useEffect, useState, type ReactNode } from 'react'
@@ -16,13 +16,9 @@ import { readOfficialBundles } from '../client/official-plugin-snapshot.ts'
 
 /** The official Computer Use bundle, which serves every Session while its provider runs. */
 const OFFICIAL_BUNDLE = '@deepseek-ai/dsh-cua-bundle'
-/** Platforms the bundle has a provider for, as the Host route names them. */
-type OfficialPlatform = 'macos' | 'windows'
-/** The bundle's provider and the row's title on each platform. */
-const PLATFORMS: Readonly<Record<OfficialPlatform, { provider: string; title: string }>> = {
-  macos: { provider: '@deepseek-ai/dsh-cua-macos', title: 'macOS Computer Use' },
-  windows: { provider: '@deepseek-ai/dsh-cua-windows', title: 'Windows Computer Use' },
-}
+/** The bundle's macOS provider and the row's title. */
+const OFFICIAL_PROVIDER = '@deepseek-ai/dsh-cua-macos'
+const OFFICIAL_TITLE = 'macOS Computer Use'
 /** The Host settings route; it reports `officialSupported` and `officialPlatform` beside the command mode. */
 const COMPUTER_USE_SETTINGS_ROUTE = '/api/desktop-next/computer-use'
 
@@ -80,7 +76,7 @@ type ProviderPhases = Readonly<Record<string, string>>
 interface OfficialComputerUseCache {
   official: BundleInfo | undefined
   phases: ProviderPhases
-  platform: OfficialPlatform | undefined
+  platform: 'macos' | undefined
   supported: boolean
   /** Whether the Host route has answered once. */
   hostRead: boolean
@@ -98,7 +94,7 @@ function officialComputerUseCacheOf(context: Context): OfficialComputerUseCache 
 }
 
 function isOfficialProvider(moduleName: string): boolean {
-  return Object.values(PLATFORMS).some(({ provider }) => provider === moduleName)
+  return moduleName === OFFICIAL_PROVIDER
 }
 
 /**
@@ -128,7 +124,7 @@ export function useOfficialComputerUse({ context, t, page, revision, onError, on
   const [seed] = useState(() => cache.official === undefined ? listedOfficial(context) : undefined)
   const [official, setOfficial] = useState<BundleInfo | undefined>(() => cache.official ?? seed?.bundle)
   const [phases, setPhases] = useState<ProviderPhases>(() => seed?.phases ?? cache.phases)
-  const [platform, setPlatform] = useState<OfficialPlatform | undefined>(() => cache.platform)
+  const [platform, setPlatform] = useState<'macos' | undefined>(() => cache.platform)
   const [supported, setSupported] = useState(() => cache.supported)
   const [busy, setBusy] = useState(false)
   const [installing, setInstalling] = useState(false)
@@ -161,7 +157,7 @@ export function useOfficialComputerUse({ context, t, page, revision, onError, on
         const payload = await response.json() as { officialSupported?: unknown; officialPlatform?: unknown } | null
         if (disposed) return
         cache.supported = payload?.officialSupported === true
-        cache.platform = payload?.officialPlatform === 'macos' || payload?.officialPlatform === 'windows' ? payload.officialPlatform : undefined
+        cache.platform = payload?.officialPlatform === 'macos' ? 'macos' : undefined
         cache.hostRead = true
         setSupported(cache.supported)
         setPlatform(cache.platform)
@@ -172,7 +168,8 @@ export function useOfficialComputerUse({ context, t, page, revision, onError, on
     return () => { disposed = true }
   }, [cache, page, revision])
   if (!page || official === undefined || platform === undefined) return undefined
-  const { provider, title } = PLATFORMS[platform]
+  const provider = OFFICIAL_PROVIDER
+  const title = OFFICIAL_TITLE
   const phase = phases[provider]
   // The release offers the bundle from its catalog. A Profile that has not installed it lists it as missing, even when an
   // earlier Beta that shipped the bundle left it selected.
@@ -214,10 +211,10 @@ export function useOfficialComputerUse({ context, t, page, revision, onError, on
     } catch (failure) { onError(failure instanceof Error ? failure.message : String(failure)) }
     finally { setBusy(false); onChanged() }
   }
-  // The Host offers the official Computer Use where its helper can start: macOS 14 and later, and Windows packages that carry it.
+  // The Host offers the official Computer Use where its helper can start: macOS 14 and later.
   const active = supported && !missing && official.enabled && phase === 'active'
   return {
-    row: <OfficialComputerUseRow t={t} platform={platform} title={title} official={official} phase={phase} available={supported} installing={installing}
+    row: <OfficialComputerUseRow t={t} title={title} official={official} phase={phase} available={supported} installing={installing}
       disabled={busy || official.readOnlyReason !== undefined} onChange={enabled => { void change(enabled) }}
       onOpen={() => { context.get('pluginNavigation')?.openBundle(OFFICIAL_BUNDLE) }} />,
     componentCount: commandActive => {
@@ -229,16 +226,9 @@ export function useOfficialComputerUse({ context, t, page, revision, onError, on
   }
 }
 
-/** What the row says about the official Computer Use on each platform, and why its switch is locked where it cannot run. */
-function platformCopy(t: (chinese: string, english: string) => string, platform: OfficialPlatform): { description: string; unavailable: string; reason: string } {
-  return platform === 'windows' ? {
-    description: t(
-      '官方 Computer Use 的 Windows 实验版。开启后所有会话都改用它，不再加载 Computer Use（Next）。访问每个应用前会先请你授权；点击、滚动和拖拽会移动系统鼠标，部分输入需要目标窗口在前台。',
-      'The experimental Windows version of the official Computer Use. When on, every session uses it instead of Computer Use (Next). It asks for your approval before it accesses each app; clicks, scrolls and drags move the system pointer, and some input needs the target window in the foreground.',
-    ),
-    unavailable: t('当前安装包不支持', 'Not in this build'),
-    reason: t('当前安装包没有带 Windows Computer Use 的辅助程序', 'This build does not include the Windows Computer Use helper'),
-  } : {
+/** What the row says about the official Computer Use, and why its switch is locked where it cannot run. */
+function officialCopy(t: (chinese: string, english: string) => string): { description: string; unavailable: string; reason: string } {
+  return {
     description: t(
       '官方 Computer Use，需要 macOS 14 及以上。开启后所有会话都改用它，不再加载 Computer Use（Next）。访问每个应用前会先请你授权，系统权限在插件详情中设置。',
       'The official Computer Use, for macOS 14 and later. When on, every session uses it instead of Computer Use (Next). It asks for your approval before it accesses each app; set its system permissions in the plugin details.',
@@ -249,21 +239,19 @@ function platformCopy(t: (chinese: string, english: string) => string, platform:
 }
 
 /**
- * The switch for the official Computer Use bundle, titled after the platform whose provider it loads. Where it cannot run,
- * it stays off and refuses input. While the current Profile lacks the bundle it stays off, and switching it on installs the
- * bundle. While the bundle is on, the whole row opens the bundle's own page; the switch keeps its own clicks.
- * @param props.platform - the platform whose provider the bundle loads.
- * @param props.title - the row's title on that platform.
+ * The switch for the official Computer Use bundle. Where it cannot run, it stays off and refuses input. While the current
+ * Profile lacks the bundle it stays off, and switching it on installs the bundle. While the bundle is on, the whole row
+ * opens the bundle's own page; the switch keeps its own clicks.
+ * @param props.title - the row's title.
  * @param props.official - the bundle as the plugin manager lists it.
- * @param props.phase - the fiber phase of the bundle's provider for that platform, once the bundle has loaded it.
+ * @param props.phase - the fiber phase of the bundle's provider, once the bundle has loaded it.
  * @param props.available - whether this installation can run the official Computer Use.
  * @param props.installing - whether switching it on is downloading and installing the bundle.
  * @param props.disabled - whether a write is in flight or the profile locks the bundle.
  * @param props.onOpen - open the bundle's page in the Plugins panel.
  */
-function OfficialComputerUseRow({ t, platform, title, official, phase, available, installing, disabled, onChange, onOpen }: {
+function OfficialComputerUseRow({ t, title, official, phase, available, installing, disabled, onChange, onOpen }: {
   t: (chinese: string, english: string) => string
-  platform: OfficialPlatform
   title: string
   official: BundleInfo
   phase: string | undefined
@@ -273,7 +261,7 @@ function OfficialComputerUseRow({ t, platform, title, official, phase, available
   onChange: (enabled: boolean) => void
   onOpen: () => void
 }) {
-  const copy = platformCopy(t, platform)
+  const copy = officialCopy(t)
   const missing = official.availability === 'missing'
   const enabled = available && !missing && official.enabled
   const active = enabled && phase === 'active'

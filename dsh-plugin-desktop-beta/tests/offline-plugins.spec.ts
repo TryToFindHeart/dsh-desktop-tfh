@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, expect, it } from 'vitest'
 import { NEXT_PACKAGE, NextProfiles, parseFeatures } from '../src/profiles.ts'
-import { DEFAULT_OFFLINE_PLUGINS, OFFLINE_PLUGIN_NAMES, OFFLINE_PLUGIN_PAGES, isOfflinePluginName, offlinePlugin } from '../src/offline-plugins.ts'
+import { DEFAULT_OFFLINE_PLUGINS, OFFLINE_PLUGIN_CATALOG, OFFLINE_PLUGIN_NAMES, OFFLINE_PLUGIN_PAGES, isOfflinePluginName, offlinePlugin } from '../src/offline-plugins.ts'
 
 const roots: string[] = []
 function profiles() { const home = mkdtempSync(join(tmpdir(), 'dsh-offline-plugins-')); roots.push(home); return new NextProfiles(home) }
@@ -14,11 +14,12 @@ const vendorDirectory = join(dirname(NEXT_PACKAGE), '..', 'vendor', 'offline-plu
 const bundlesOf = (manager: NextProfiles) =>
   (JSON.parse(readFileSync(join(manager.directory('desktop'), 'package.json'), 'utf8')) as { dsh: { profile: { bundles: string[] } } }).dsh.profile.bundles
 
-it('offers one setup page of three bundled plugins, all enabled by default', () => {
+it('offers one setup page of three bundled plugins while shipping all six enabled by default', () => {
   expect(OFFLINE_PLUGIN_PAGES).toHaveLength(1)
   expect(OFFLINE_PLUGIN_PAGES.map(page => page.plugins.length)).toEqual([3])
-  expect(OFFLINE_PLUGIN_NAMES).toHaveLength(3)
-  expect(new Set(OFFLINE_PLUGIN_NAMES).size).toBe(3)
+  // The catalog carries every bundled plugin, all of them default-on; the setup page only presents three.
+  expect(OFFLINE_PLUGIN_NAMES).toHaveLength(6)
+  expect(new Set(OFFLINE_PLUGIN_NAMES).size).toBe(6)
   expect([...DEFAULT_OFFLINE_PLUGINS]).toEqual([...OFFLINE_PLUGIN_NAMES])
   for (const page of OFFLINE_PLUGIN_PAGES) {
     expect(page.id).toBeTruthy()
@@ -34,6 +35,15 @@ it('offers one setup page of three bundled plugins, all enabled by default', () 
       expect(isOfflinePluginName(plugin.name)).toBe(true)
       expect(offlinePlugin(plugin.name)).toEqual(plugin)
     }
+  }
+  // Every catalog entry is complete and resolvable, even the ones the setup page does not present.
+  for (const plugin of OFFLINE_PLUGIN_CATALOG) {
+    expect(plugin.title.zh).toBeTruthy()
+    expect(plugin.title.en).toBeTruthy()
+    expect(plugin.description.zh).toBeTruthy()
+    expect(plugin.description.en).toBeTruthy()
+    expect(isOfflinePluginName(plugin.name)).toBe(true)
+    expect(offlinePlugin(plugin.name)).toEqual(plugin)
   }
 })
 

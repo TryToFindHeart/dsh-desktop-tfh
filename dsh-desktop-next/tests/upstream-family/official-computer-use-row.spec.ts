@@ -32,9 +32,8 @@ const component = (tree: Node, name: string): Node | undefined => nodes(tree).fi
 const render = (node: Node): Node => (node.type as (props: Node['props']) => Node)(node.props)
 
 /** What the Host route reports about the official Computer Use. */
-interface OfficialHost { officialSupported: boolean; officialPlatform?: 'macos' | 'windows' }
+interface OfficialHost { officialSupported: boolean; officialPlatform?: 'macos' }
 const MACOS: OfficialHost = { officialSupported: true, officialPlatform: 'macos' }
-const WINDOWS: OfficialHost = { officialSupported: true, officialPlatform: 'windows' }
 
 /** Where the Computer Use component renders: the Plugins list's card, the page's header actions, or the page. */
 type Mode = 'overview' | 'actions' | 'page'
@@ -173,44 +172,6 @@ it('switches the official Computer Use bundle on the Computer Use (Next) page on
   expect(app.navigation.openBundle).toHaveBeenCalledOnce()
 })
 
-it('switches the Windows Computer Use where the package carries its helper', async () => {
-  const app = await mountOfficialComputerUse(WINDOWS, { ...OFFICIAL_BUNDLE_ROW })
-  let view = app.view()
-  expect(view.title).toBe('Windows Computer Use')
-  expect(view.toggle!.props.label).toBe('启用 Windows Computer Use')
-  expect(view.description).toBe('官方 Computer Use 的 Windows 实验版。开启后所有会话都改用它，不再加载 Computer Use（Next）。访问每个应用前会先请你授权；点击、滚动和拖拽会移动系统鼠标，部分输入需要目标窗口在前台。')
-  expect(view.toggle!.props.disabled).toBe(false)
-  view.toggle!.props.onChange(true)
-  await new Promise(resolve => setTimeout(resolve, 0))
-  expect(app.pluginManager.setBundleEnabled).toHaveBeenCalledWith('@deepseek-ai/dsh-cua-bundle', true)
-  // Only the Windows provider tells whether it runs here.
-  app.plugins.push({ entryId: 'include:cua-macos', moduleName: '@deepseek-ai/dsh-cua-macos', enabled: true, fiberPhase: 'active' })
-  await app.settle()
-  view = app.view()
-  expect(view.state).toContain('等待加载')
-  app.plugins.push({ entryId: 'include:cua-windows', moduleName: '@deepseek-ai/dsh-cua-windows', enabled: true, fiberPhase: 'active' })
-  await app.settle()
-  view = app.view()
-  expect(view.state).toContain('运行中')
-  expect(view.open!.props['aria-label']).toBe('查看 Windows Computer Use 的插件详情')
-  expect(view.count).toBe('共 2 个 · 2 运行中')
-})
-
-it('greys out the official Computer Use switch, off and locked, in a Windows build without its helper', async () => {
-  // A Profile that already selected the bundle still shows the switch off.
-  const app = await mountOfficialComputerUse({ officialSupported: false, officialPlatform: 'windows' }, { ...OFFICIAL_BUNDLE_ROW, enabled: true })
-  const view = app.view()
-  expect(view.title).toBe('Windows Computer Use')
-  expect(view.row!.props['data-state']).toBe('off')
-  expect(view.toggle!.props.checked).toBe(false)
-  expect(view.toggle!.props.disabled).toBe(true)
-  expect(view.toggle!.props.title).toBe('当前安装包没有带 Windows Computer Use 的辅助程序')
-  expect(view.state).toContain('当前安装包不支持')
-  expect(view.count).toBe('共 2 个 · 1 运行中 · 1 已停用')
-  expect(view.open).toBeUndefined()
-  expect(view.row!.props['data-opens']).toBeUndefined()
-})
-
 it('keeps the official Computer Use switch locked before macOS 14, where the plugin manager still lists the bundle', async () => {
   const app = await mountOfficialComputerUse({ officialSupported: false, officialPlatform: 'macos' }, { ...OFFICIAL_BUNDLE_ROW })
   const view = app.view()
@@ -234,17 +195,17 @@ it('shows the official row at once when the page opens again', async () => {
 })
 
 it('opens the page with the official row from the Plugins panel listing and the platform the card asked for', async () => {
-  // The official panel lists the bundle on, with its Windows provider running.
+  // The official panel lists the bundle on, with its macOS provider running.
   const listed = [{ ...OFFICIAL_BUNDLE_ROW, enabled: true,
-    rows: [{ rowId: 'cua-windows', moduleName: '@deepseek-ai/dsh-cua-windows', enabled: true, phase: 'active' }] }]
-  const app = await mountOfficialComputerUse(WINDOWS, { ...OFFICIAL_BUNDLE_ROW }, { mode: 'overview', listed })
+    rows: [{ rowId: 'cua-macos', moduleName: '@deepseek-ai/dsh-cua-macos', enabled: true, phase: 'active' }] }]
+  const app = await mountOfficialComputerUse(MACOS, { ...OFFICIAL_BUNDLE_ROW }, { mode: 'overview', listed })
   await app.settle('actions')
   // The card and the header actions ask the Host route once and list no bundles: listings hold up the Host.
   expect(app.pluginManager.listBundles).not.toHaveBeenCalled()
   expect(fetch).toHaveBeenCalledOnce()
   hooks.states = []
   const view = app.view()
-  expect(view.title).toBe('Windows Computer Use')
+  expect(view.title).toBe('macOS Computer Use')
   expect(view.state).toContain('运行中')
   expect(view.count).toBe('共 2 个 · 2 运行中')
   // The page then reads for itself, and its answer replaces the listing.

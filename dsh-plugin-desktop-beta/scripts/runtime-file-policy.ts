@@ -1,6 +1,6 @@
 /** Desktop-only omissions from the production dependency tree Electron Builder copies into the payload. */
 import { officeEngineSuffix } from './office-packages.ts'
-import { cuaNativeExclusion, cuaWindowsNativeExclusion } from './upstream-family.ts'
+import { cuaNativeExclusion } from './upstream-family.ts'
 
 /** Platform and every CPU architecture whose native dependencies one Next package carries. */
 export interface NextPackagingTarget {
@@ -143,10 +143,6 @@ export function nextRuntimeFileExclusion(path: string, target: NextPackagingTarg
   if (name === '@koromix/koffi-win32-x64' && entry === 'win32_x64/koffi.lib') return 'Koffi import library'
   if (target.platform === 'darwin') {
     const helper = cuaNativeExclusion?.(name, entry, target.archs)
-    if (helper !== undefined) return helper
-  }
-  if (target.platform === 'win32') {
-    const helper = cuaWindowsNativeExclusion?.(name, entry, target.archs)
     if (helper !== undefined) return helper
   }
   return undefined
