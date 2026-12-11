@@ -15,13 +15,16 @@ export const VERIFY_MODEL = 'deepseek-chat'
 export const MODEL_VERIFY_ENDPOINT = `${VERIFY_BASE_URL}/chat/completions`
 
 /**
- * Generated Remote namespaces are typed by codegen that is not part of this
- * repository; describe only the two calls the model gate makes.
+ * The slice of the credential service the model gate uses. The official
+ * `CredentialsController` ships with the installed DSH runtime, so `set`, `describe`
+ * and `unset` are its real methods; they are restated here only to keep the gate
+ * testable with a small Remote fixture without standing up the generated client.
  */
 export type ModelRemote = {
   credentials: {
     set(ref: unknown, value: string): Promise<unknown>
     describe(refs: string[]): Promise<unknown>
+    unset(ref: unknown): Promise<unknown>
   }
 }
 

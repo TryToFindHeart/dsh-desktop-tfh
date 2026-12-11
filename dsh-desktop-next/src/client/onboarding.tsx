@@ -85,18 +85,24 @@ function DesktopOnboarding({ bridge, zh, ctx, renderSurface, renderLoading, rend
     const key = apiKey.trim()
     if (!key) { setError(zh ? '请输入 API Key。' : 'Enter an API key.'); return }
     setBusy(true); setError(''); setVerification('')
+    const remote = (ctx as unknown as { remote: ModelRemote }).remote
+    const credential = credentialRef(MODEL_CREDENTIAL)
+    let stored = false
+    let verified = false
     try {
-      const remote = (ctx as unknown as { remote: ModelRemote }).remote
-      const saved = await remote.credentials.set(credentialRef(MODEL_CREDENTIAL), key)
+      const saved = await remote.credentials.set(credential, key)
       const saveFailure = remoteFailure(saved)
       if (saveFailure) throw new Error(saveFailure)
+      stored = true
       setVerification(zh ? '密钥已保存，正在验证模型…' : 'Key saved. Verifying the model…')
 
       const described = await remote.credentials.describe([MODEL_CREDENTIAL])
       const describeFailure = remoteFailure(described)
       if (describeFailure) throw new Error(describeFailure)
       const describedValue = (described as { value?: Record<string, CredentialDescription> } | undefined)?.value
-      if (describedValue?.[MODEL_CREDENTIAL]?.configured === false) {
+      // Fail closed: only an explicit true proves the key reached the credential store.
+      // A missing or non-boolean `configured` is treated as a failed write, not a pass.
+      if (describedValue?.[MODEL_CREDENTIAL]?.configured !== true) {
         throw new Error(zh ? '密钥未能写入凭据存储，请重试。' : 'The key was not stored. Please retry.')
       }
 
@@ -114,12 +120,24 @@ function DesktopOnboarding({ bridge, zh, ctx, renderSurface, renderLoading, rend
       if (!body || !Array.isArray(body.choices) || body.choices.length === 0) {
         throw new Error(zh ? '模型返回了空响应，请检查 API Key。' : 'The model returned no completion. Check the API key.')
       }
+      verified = true
 
       setVerification(zh ? '验证通过，正在进入…' : 'Verified. Opening…')
       await bridge.dismissAccount(snapshot.profile)
       const next = snapshot.restartPending ? pendingSnapshot(await bridge.read()) : null
       setSnapshot(next)
     } catch (cause) {
+      // A key that was written but never proved usable must not linger in the
+      // credential store; remove it so a failed gate leaves no active key behind.
+      if (stored && !verified) {
+        try {
+          const removed = await remote.credentials.unset(credential)
+          const removeFailure = remoteFailure(removed)
+          if (removeFailure) throw new Error(removeFailure)
+        } catch {
+          // Best-effort cleanup: never mask the original verification error.
+        }
+      }
       setError(cause instanceof Error ? cause.message : String(cause))
       setVerification('')
     } finally {
