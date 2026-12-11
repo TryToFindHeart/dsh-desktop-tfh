@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { delimiter, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { ACCOUNT_NOTIFICATIONS_INTERVAL_MARKER, LEGACY_AGENT_TEAM_BUNDLE } from './upstream-family.ts'
+import { DEFAULT_OFFLINE_PLUGINS } from '../src/offline-plugins.ts'
 import { CONNECTOR_BUNDLES } from '@deepseek-ai/dsh-official-bundles'
 import { DesktopHostProcess } from '../lib/host-process.js'
 import { NextRecovery } from '../lib/recovery.js'
@@ -517,7 +518,7 @@ try {
   assert.ok(recoveredHtml.includes('"id":"dsh-desktop-next"'), 'Recovery must retain basic window controls')
   await stop()
   manager.create('work')
-  assert.deepEqual(manager.features('work'), { remoteControl: false, market: false }, 'New Profiles must leave markets off')
+  assert.deepEqual(manager.features('work'), { remoteControl: false, market: false, offlinePlugins: [...DEFAULT_OFFLINE_PLUGINS] }, 'New Profiles must leave markets off but keep every bundled plugin')
   manager.select('work')
   const switched = await boot(manager.active)
   ;({ origin, cookie } = switched)
