@@ -10,7 +10,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-ui-settings-account/client'
 import { Button, Toast } from '@deepseek-ai/dsh-client-ui-primitives'
-import { MODEL_CREDENTIAL, MODEL_VERIFY_ENDPOINT, VERIFY_MODEL, credentialRef, remoteFailure, type ModelRemote, type CredentialDescription } from './model-gate.ts'
+import { MODELS_SETTINGS_NS, credentialRef, deriveKeyRef, remoteFailure, verifyEndpointFor, type ModelRemote, type CredentialDescription } from './model-gate.ts'
 import type { DesktopOnboardingBridge, DesktopOnboardingSnapshot } from '../../../dsh-plugin-desktop/src/setup-onboarding-bridge.ts'
 import { ONBOARDING_STYLE_ATTRIBUTE } from './onboarding-style-scope.ts'
 
@@ -53,6 +53,10 @@ function DesktopOnboarding({ bridge, zh, ctx, renderSurface, renderLoading, rend
   const [error, setError] = useState('')
   const [revision, refresh] = useState(0)
   const [busy, setBusy] = useState(false)
+  const [routeDraft, setRouteDraft] = useState('')
+  const [displayNameDraft, setDisplayNameDraft] = useState('')
+  const [baseURLDraft, setBaseURLDraft] = useState('')
+  const [modelDraft, setModelDraft] = useState('')
   const [apiKey, setApiKey] = useState('')
   const [verification, setVerification] = useState('')
   // Desktop content and its loading state occupy the official surface with the onboarding-only
@@ -78,37 +82,82 @@ function DesktopOnboarding({ bridge, zh, ctx, renderSurface, renderLoading, rend
     return () => { disposed = true }
   }, [bridge, snapshot, accountStatus])
 
-  /** Save the key through the official credential seam, then prove a real request works. */
+  /**
+   * Bind a real custom model provider, then prove the endpoint answers a request.
+   *
+   * This writes a `providers` entry under the Models settings namespace (the same
+   * shape the Models settings page writes) and stores the key under the conventional
+   * reference, so the route resolves exactly as if the user added it by hand. The
+   * official `OFFICIAL_KEY` route is no longer touched: binding is by custom provider.
+   */
   async function verifyAndEnter() {
     if (busy || !snapshot) return
+    const route = routeDraft.trim()
+    const baseURL = baseURLDraft.trim()
+    const model = modelDraft.trim()
     const key = apiKey.trim()
-    if (!key) { setError(zh ? '请输入 API Key。' : 'Enter an API key.'); return }
+    // Validate every field the route cannot default before touching the store.
+    if (!route) { setError(zh ? '请填写 Provider ID。' : 'Enter a Provider ID.'); return }
+    if (!/^[a-z][a-z0-9-]*$/u.test(route)) { setError(zh ? 'Provider ID 必须以小写字母开头，仅含小写字母、数字和连字符。' : 'Provider ID must start with a lowercase letter and contain only lowercase letters, digits and hyphens.'); return }
+    if (!baseURL) { setError(zh ? '请填写 API 地址。' : 'Enter the API base URL.'); return }
+    if (!/^https?:\/\//u.test(baseURL)) { setError(zh ? 'API 地址必须以 http:// 或 https:// 开头。' : 'The API base URL must start with http:// or https://.'); return }
+    if (!model) { setError(zh ? '请填写模型名称。' : 'Enter a model name.'); return }
+    if (!key) { setError(zh ? '请填写 API Key。' : 'Enter an API key.'); return }
     setBusy(true); setError(''); setVerification('')
     const remote = (ctx as unknown as { remote: ModelRemote }).remote
-    const credential = credentialRef(MODEL_CREDENTIAL)
+    const keyRef = credentialRef(deriveKeyRef(route))
+    const endpoint = verifyEndpointFor(baseURL)
     let stored = false
+    let providerWritten = false
     let verified = false
     try {
-      const saved = await remote.credentials.set(credential, key)
+      // A route id this gate already owns (same key reference) is an idempotent
+      // re-bind — retry after a failed attempt, or a deliberate update — and is
+      // overwritten in place. A different route that merely shares the id belongs to
+      // the user, so refuse rather than silently repoint or orphan its credential.
+      const describedSettings = await remote.settings.describe()
+      const describeSettingsFailure = remoteFailure(describedSettings)
+      if (describeSettingsFailure) throw new Error(describeSettingsFailure)
+      const namespaces = (describedSettings as { value?: { namespaces?: readonly { ns?: string; value?: unknown; revision?: number }[] } } | undefined)?.value?.namespaces ?? []
+      const target = namespaces.find(ns => ns.ns === MODELS_SETTINGS_NS)
+      const existingProviders = (target?.value as { providers?: Record<string, { apiKeyEnv?: string }> } | undefined)?.providers
+      const existing = existingProviders && Object.prototype.hasOwnProperty.call(existingProviders, route)
+        ? existingProviders[route]
+        : undefined
+      if (existing && existing.apiKeyEnv !== keyRef) {
+        throw new Error(zh ? `供应商 ID「${route}」已被其他配置占用，请换一个。` : `Provider ID “${route}” is already used by another provider. Choose another.`)
+      }
+
+      // 1) Declare the route in the configurable provider directory, fenced by the
+      // revision just read so a concurrent write is refused instead of overwritten.
+      const profile = { displayName: displayNameDraft.trim() || route, apiKeyEnv: keyRef, api: 'openai-completions', baseURL, models: [{ id: model }] }
+      const written = await remote.settings.mutate(MODELS_SETTINGS_NS, [{ op: 'set', path: ['providers', route], value: profile }], target?.revision)
+      const writeFailure = remoteFailure(written)
+      if (writeFailure) throw new Error(writeFailure)
+      providerWritten = true
+      setVerification(zh ? '供应商已添加，正在保存密钥…' : 'Provider added. Saving the key…')
+
+      // 2) Store the key the route reads.
+      const saved = await remote.credentials.set(keyRef, key)
       const saveFailure = remoteFailure(saved)
       if (saveFailure) throw new Error(saveFailure)
       stored = true
       setVerification(zh ? '密钥已保存，正在验证模型…' : 'Key saved. Verifying the model…')
 
-      const described = await remote.credentials.describe([MODEL_CREDENTIAL])
+      // Fail closed: only an explicit true proves the key reached the credential store.
+      const described = await remote.credentials.describe([keyRef])
       const describeFailure = remoteFailure(described)
       if (describeFailure) throw new Error(describeFailure)
       const describedValue = (described as { value?: Record<string, CredentialDescription> } | undefined)?.value
-      // Fail closed: only an explicit true proves the key reached the credential store.
-      // A missing or non-boolean `configured` is treated as a failed write, not a pass.
-      if (describedValue?.[MODEL_CREDENTIAL]?.configured !== true) {
+      if (describedValue?.[keyRef]?.configured !== true) {
         throw new Error(zh ? '密钥未能写入凭据存储，请重试。' : 'The key was not stored. Please retry.')
       }
 
-      const response = await fetch(MODEL_VERIFY_ENDPOINT, {
+      // 3) Prove the endpoint answers a real chat-completions request.
+      const response = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
-        body: JSON.stringify({ model: VERIFY_MODEL, messages: [{ role: 'user', content: 'hi' }], max_tokens: 1, stream: false }),
+        body: JSON.stringify({ model, messages: [{ role: 'user', content: 'hi' }], max_tokens: 1, stream: false }),
       })
       if (!response.ok) {
         const detail = await response.text().catch(() => '')
@@ -117,7 +166,7 @@ function DesktopOnboarding({ bridge, zh, ctx, renderSurface, renderLoading, rend
       }
       const body = await response.json().catch(() => null) as { choices?: unknown[] } | null
       if (!body || !Array.isArray(body.choices) || body.choices.length === 0) {
-        throw new Error(zh ? '模型返回了空响应，请检查 API Key。' : 'The model returned no completion. Check the API key.')
+        throw new Error(zh ? '模型返回了空响应，请检查 API Key 与模型名。' : 'The model returned no completion. Check the API key and model name.')
       }
       verified = true
 
@@ -130,11 +179,20 @@ function DesktopOnboarding({ bridge, zh, ctx, renderSurface, renderLoading, rend
       // credential store; remove it so a failed gate leaves no active key behind.
       if (stored && !verified) {
         try {
-          const removed = await remote.credentials.unset(credential)
+          const removed = await remote.credentials.unset(keyRef)
           const removeFailure = remoteFailure(removed)
           if (removeFailure) throw new Error(removeFailure)
         } catch {
           // Best-effort cleanup: never mask the original verification error.
+        }
+      }
+      // Roll back a provider entry this attempt created, so a failed bind leaves the
+      // directory as it was instead of pointing at a route with no usable key.
+      if (providerWritten && !verified) {
+        try {
+          await remote.settings.mutate(MODELS_SETTINGS_NS, [{ op: 'unset', path: ['providers', route] }], undefined)
+        } catch {
+          // Best-effort rollback: never mask the original verification error.
         }
       }
       setError(cause instanceof Error ? cause.message : String(cause))
@@ -170,12 +228,40 @@ function DesktopOnboarding({ bridge, zh, ctx, renderSurface, renderLoading, rend
     <div>
       <h1 id="desktop-model-title">{zh ? '模型设置' : 'Model setup'}</h1>
       <p>{zh ? `为 Profile「${snapshot.profile}」绑定模型。必须设置并验证通过，才能进入系统院智能体。` : `Connect a model for Profile “${snapshot.profile}”. Setup and verification are required before SystemYuan can be used.`}</p>
-      <p>{zh ? '这一步无法跳过。密钥会保存在本机凭据存储中，并通过一次真实请求确认模型可用。' : 'This step cannot be skipped. The key is stored in the local credential store and a real request confirms the model works.'}</p>
+      <p>{zh ? '这一步无法跳过。可以把任意兼容 OpenAI 协议的模型供应商接入进来，配置会写入本机，并通过一次真实请求确认模型可用。' : 'This step cannot be skipped. Connect any OpenAI-compatible model provider; its configuration is stored locally and a real request confirms it works.'}</p>
       <div className="dshDesktopModelFields" style={{ display: 'grid', gap: 12, marginTop: 24 }}>
         <label style={{ display: 'grid', gap: 6 }}>
-          <span>{zh ? 'API Key' : 'API key'}</span>
+          <span>{zh ? 'Provider ID' : 'Provider ID'}</span>
+          <input type="text" value={routeDraft} autoComplete="off" disabled={busy}
+            placeholder="acme-gateway"
+            onChange={event => setRouteDraft(event.target.value)}
+            style={{ padding: '10px 12px', borderRadius: 8, border: '1px solid var(--dsh-border, #888)', background: 'transparent', color: 'inherit' }} />
+        </label>
+        <label style={{ display: 'grid', gap: 6 }}>
+          <span>{zh ? '显示名称' : 'Display name'}</span>
+          <input type="text" value={displayNameDraft} autoComplete="off" disabled={busy}
+            placeholder={zh ? '显示名称（可选）' : 'Display name (optional)'}
+            onChange={event => setDisplayNameDraft(event.target.value)}
+            style={{ padding: '10px 12px', borderRadius: 8, border: '1px solid var(--dsh-border, #888)', background: 'transparent', color: 'inherit' }} />
+        </label>
+        <label style={{ display: 'grid', gap: 6 }}>
+          <span>{zh ? 'API 地址' : 'API base URL'}</span>
+          <input type="text" value={baseURLDraft} autoComplete="off" disabled={busy}
+            placeholder="https://gateway.example/v1"
+            onChange={event => setBaseURLDraft(event.target.value)}
+            style={{ padding: '10px 12px', borderRadius: 8, border: '1px solid var(--dsh-border, #888)', background: 'transparent', color: 'inherit' }} />
+        </label>
+        <label style={{ display: 'grid', gap: 6 }}>
+          <span>{zh ? '模型名称' : 'Model name'}</span>
+          <input type="text" value={modelDraft} autoComplete="off" disabled={busy}
+            placeholder="deepseek-chat"
+            onChange={event => setModelDraft(event.target.value)}
+            style={{ padding: '10px 12px', borderRadius: 8, border: '1px solid var(--dsh-border, #888)', background: 'transparent', color: 'inherit' }} />
+        </label>
+        <label style={{ display: 'grid', gap: 6 }}>
+          <span>{zh ? 'API 密钥' : 'API key'}</span>
           <input type="password" value={apiKey} autoComplete="off" disabled={busy}
-            placeholder={zh ? '请输入 DeepSeek API Key' : 'Enter your DeepSeek API key'}
+            placeholder={zh ? '输入 API 密钥' : 'Enter the API key'}
             onChange={event => setApiKey(event.target.value)}
             style={{ padding: '10px 12px', borderRadius: 8, border: '1px solid var(--dsh-border, #888)', background: 'transparent', color: 'inherit' }} />
         </label>

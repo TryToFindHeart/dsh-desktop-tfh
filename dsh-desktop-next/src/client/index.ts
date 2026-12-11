@@ -38,7 +38,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
   }
 }
 
-export const inject = ['slots', 'layout', 'locale']
+export const inject = ['slots', 'layout', 'locale', 'remote', 'remote.settings', 'remote.credentials']
 
 export function apply(ctx: Context): void {
   // Only the Desktop main window has the channel; an ordinary browser keeps its console.

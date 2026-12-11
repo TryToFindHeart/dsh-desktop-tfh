@@ -21,3 +21,8 @@ dsh-desktop-next/.desktop-build/
 dsh-plugin-desktop/.desktop-build/
 dsh-plugin-desktop-beta/.desktop-next/
 dsh-plugin-desktop-beta/.desktop-build/
+
+# Local CI helper/watch scratch files
+.ci-helper.mjs
+.ci-watch.mjs
+ci-watch*.log

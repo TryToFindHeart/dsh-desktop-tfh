@@ -36,6 +36,38 @@ export const VERIFY_MODEL = 'deepseek-chat'
 export const MODEL_VERIFY_ENDPOINT = `${VERIFY_BASE_URL}/chat/completions`
 
 /**
+ * The settings namespace that owns the pi-ai provider routes.
+ *
+ * The guided binding writes a real custom provider (a `providers` entry under this
+ * namespace) — the exact shape and namespace the Models settings page writes
+ * (`CustomProviderCard` uses `NS = 'llm-pi-ai'`). It is NOT `settings.models`,
+ * which is only the Models page's own i18n dictionary namespace.
+ */
+export const MODELS_SETTINGS_NS = 'llm-pi-ai'
+
+/**
+ * Derive the credential reference a custom provider route reads.
+ *
+ * Mirrors the Models page's own convention so a route declared here resolves the
+ * same key the editor would: `acme-gateway` → `ACME_GATEWAY_API_KEY`.
+ * @param route - the provider route id (e.g. `acme-gateway`).
+ * @returns the conventional credential reference name.
+ */
+export function deriveKeyRef(route: string): string {
+  return `${route.toUpperCase().replace(/[^A-Z0-9]+/gu, '_')}_API_KEY`
+}
+
+/**
+ * Build the chat-completions endpoint a custom provider route is probed at.
+ * @param baseUrl - the provider's API base URL as the user typed it (may end in `/`).
+ * @returns the full chat-completions URL to POST a one-message probe to.
+ */
+export function verifyEndpointFor(baseUrl: string): string {
+  const trimmed = baseUrl.trim().replace(/\/+$/u, '')
+  return trimmed.endsWith('/chat/completions') ? trimmed : `${trimmed}/chat/completions`
+}
+
+/**
  * The slice of the credential service the model gate uses. The official
  * `CredentialsController` ships with the installed DSH runtime, so `set`, `describe`
  * and `unset` are its real methods; they are restated here only to keep the gate
@@ -46,6 +78,16 @@ export type ModelRemote = {
     set(ref: unknown, value: string): Promise<unknown>
     describe(refs: string[]): Promise<unknown>
     unset(ref: unknown): Promise<unknown>
+  }
+  /**
+   * The settings write seam the Models page uses. `mutate` applies ordered path
+   * operations to one namespace, so the guided binding can declare a provider
+   * route exactly as the Models page does.
+   */
+  settings: {
+    mutate(ns: string, ops: readonly { op: string; path: readonly string[]; value?: unknown }[], expectedRevision?: number): Promise<unknown>
+    /** Describe every registered namespace, so the gate can inspect the stored providers and their revision. */
+    describe(): Promise<unknown>
   }
 }
 

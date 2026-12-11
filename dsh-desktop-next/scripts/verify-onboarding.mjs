@@ -10,7 +10,6 @@ import { DesktopHostProcess } from '../lib/host-process.js'
 import { NextProfiles } from '../lib/profiles.js'
 import { authenticateWebHost, serveWebDocument } from '../lib/web-document.js'
 import { ONBOARDING_STYLE_ATTRIBUTE } from '../src/client/onboarding-style-scope.ts'
-import { MODEL_VERIFY_ENDPOINT } from '../src/client/model-gate.ts'
 import { DEFAULT_OFFLINE_PLUGINS, OFFLINE_PLUGIN_PAGES } from '../src/offline-plugins.ts'
 
 /** Wait for every finite page animation so screenshots and button positions are stable. */
@@ -53,8 +52,9 @@ try {
   await context.grantPermissions(['local-network-access'], { origin })
   await context.addCookies([{ url: origin, name: cookie.slice(0, separator), value: cookie.slice(separator + 1) }])
   await context.route(origin + '/', route => route.fulfill({ contentType: 'text/html', body: document }))
-  // The model gate proves the key with one real request; keep verification deterministic offline.
-  await context.route(MODEL_VERIFY_ENDPOINT, async route => {
+  // The model gate probes a custom provider's endpoint; keep verification deterministic
+  // offline by answering any chat-completions POST with a minimal completion.
+  await context.route(/\/chat\/completions$/u, async route => {
     await route.fulfill({ status: 200, contentType: 'application/json',
       body: JSON.stringify({ choices: [{ message: { role: 'assistant', content: 'ok' } }] }) })
   })
@@ -97,6 +97,7 @@ try {
   })
   page = await context.newPage(); page.setDefaultTimeout(20_000)
   page.on('pageerror', error => errors.push(error.stack ?? error.message))
+  page.on('console', message => { if (message.type() === 'error') console.error('[browser console]', message.text()) })
   await page.route('http://next-onboarding.test/**', async route => {
     const response = await serveWebDocument(new Request(route.request().url()), join(root, 'lib/native-ui'), false)
     response.headers.set('content-security-policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-src 'none'; base-uri 'none'")
@@ -175,9 +176,31 @@ try {
   assert.equal(await onboardingStyled(), true)
   assert.equal(await surface.getByRole('button', { name: /^(暂时跳过|Skip for now)$/ }).count(), 0, 'the model gate cannot be skipped')
   await captureAccount('onboarding-official-model-gate.png')
-  await surface.getByPlaceholder('请输入 DeepSeek API Key').fill('sk-verification-key')
+  // The gate now binds a real custom provider instead of the official key route.
+  await surface.getByPlaceholder('acme-gateway').fill('acme-gateway')
+  await surface.getByPlaceholder('https://gateway.example/v1').fill('https://gateway.example/v1')
+  await surface.getByPlaceholder('deepseek-chat').fill('deepseek-chat')
+  await surface.getByPlaceholder('输入 API 密钥').fill('sk-verification-key')
+  const target = surface.getByRole('button', { name: '验证并进入' })
+  await target.click()
+  // The fixture fails the first account-commit on purpose: the gate must stay open and surface the error.
+  await surface.getByRole('alert').filter({ hasText: 'account choice save failed' }).waitFor()
+  // A failed commit keeps the gate open; retrying must finish it. In the current surface the
+  // whole gate is replaced by a retry affordance, so re-enter the form and submit again.
+  await surface.getByRole('button', { name: /^(重试|Retry)$/ }).first().click()
+  await surface.getByRole('heading', { name: '模型设置' }).waitFor()
+  await surface.getByPlaceholder('acme-gateway').fill('acme-gateway')
+  await surface.getByPlaceholder('https://gateway.example/v1').fill('https://gateway.example/v1')
+  await surface.getByPlaceholder('deepseek-chat').fill('deepseek-chat')
+  await surface.getByPlaceholder('输入 API 密钥').fill('sk-verification-key')
   await surface.getByRole('button', { name: '验证并进入' }).click()
-  await surface.waitFor({ state: 'hidden' })
+  // Give the gate a bounded window to commit; on failure dump what the surface shows.
+  await surface.waitFor({ state: 'hidden', timeout: 15_000 }).catch(async () => {
+    const alertText = await surface.getByRole('alert').allInnerTexts().catch(() => [])
+    const statusText = await surface.getByRole('status').allInnerTexts().catch(() => [])
+    console.error('MODEL GATE DID NOT CLOSE. alerts=', alertText, 'status=', statusText)
+    throw new Error('model gate did not close')
+  })
   assert.equal(accountPending, false)
   assert.equal(await surface.count(), 0)
   assert.equal(await onboardingStyled(), false)
