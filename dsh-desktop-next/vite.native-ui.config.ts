@@ -26,4 +26,7 @@ export default defineConfig({
   resolve: { dedupe: ['react', 'react-dom'] },
   // Native documents allow only same-origin assets, including fonts from official UI atoms.
   build: { outDir: fileURLToPath(new URL('./lib/native-ui', import.meta.url)), emptyOutDir: true, assetsInlineLimit: 0 },
+  // A worker whose entry uses top-level await (the operation-report worker does) cannot be emitted in the
+  // default 'iife' format. Emit module workers so the await stays valid.
+  worker: { format: 'es' },
 })
