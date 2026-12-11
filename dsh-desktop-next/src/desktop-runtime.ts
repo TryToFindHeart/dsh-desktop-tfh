@@ -211,7 +211,9 @@ export class NextDesktopRuntime {
         this.safeHome = mkdtempSync(join(this.recovery.directory, 'safe-runtime-'))
         const safe = new NextProfiles(this.safeHome)
         safe.ensure(DEFAULT_PROFILE)
-        safe.setFeatures(DEFAULT_PROFILE, { remoteControl: false, market: false })
+        // Safe Mode's disposable Profile keeps a minimal environment: remote control, markets and
+        // the bundled offline plugins stay off so troubleshooting never silently widens reach.
+        safe.setFeatures(DEFAULT_PROFILE, { remoteControl: false, market: false, offlinePlugins: [] })
       }
       if (this.safeMode) this.preferences = { ...SAFE_MODE_PREFERENCES }
       if (!this.safeMode) this.profiles.ensure(this.selected)
@@ -377,7 +379,10 @@ export class NextDesktopRuntime {
       failureStage = 'profile-selection'
     }
     try { profiles = this.profiles.list() } catch (error) { unreadable(error) }
-    if (!this.safeMode) try { features = this.profiles.features(this.selected) } catch (error) { unreadable(error) }
+    if (this.safeMode) {
+      // Safe Mode runs on the disposable Profile; report what it actually carries, not the defaults.
+      if (this.safeHome) try { features = new NextProfiles(this.safeHome).features(DEFAULT_PROFILE) } catch (error) { unreadable(error) }
+    } else try { features = this.profiles.features(this.selected) } catch (error) { unreadable(error) }
     try { const saved = this.recovery.latest(this.selected); if (saved) checkpoint = { created: saved.created } } catch { /* Recovery remains usable without backups. */ }
     // The Host's own diagnostic in the frozen context names a port another program holds.
     const conflict = failureStage === 'host-boot' || failureStage === 'host-runtime' ? portConflict(this.failureContext ?? failure, this.preferences.port) : undefined
