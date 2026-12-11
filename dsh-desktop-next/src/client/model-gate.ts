@@ -9,6 +9,27 @@
 /** The credential reference the official DeepSeek model route reads. */
 export const MODEL_CREDENTIAL = 'OFFICIAL_KEY'
 
+/**
+ * A POSIX shell identifier: the shape every credential reference takes.
+ *
+ * `@deepseek-ai/dsh-credentials` owns this grammar and its `credentialRef` guard, but that
+ * package is a Host-only module and is absent from the browser module table. The model gate
+ * runs in the main window, so it restates the guard here instead of importing the Host package
+ * (which would fail the client bundle at load). The branded ref is just the validated string.
+ */
+const CREDENTIAL_REF_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/u
+
+/**
+ * Brand a raw string as a credential reference, matching the official seam's guard.
+ * @param value - candidate reference; a POSIX shell identifier such as `DEEPSEEK_API_KEY`.
+ * @returns the same string once it names a valid reference.
+ * @throws TypeError when the value is not a valid reference name.
+ */
+export function credentialRef(value: string): string {
+  if (!CREDENTIAL_REF_PATTERN.test(value)) throw new TypeError(`credential ref "${value}" must match ${String(CREDENTIAL_REF_PATTERN)}`)
+  return value
+}
+
 /** The official endpoint used only to prove the stored key can actually call a model. */
 export const VERIFY_BASE_URL = 'https://api.deepseek.com'
 export const VERIFY_MODEL = 'deepseek-chat'
