@@ -5,6 +5,7 @@ import { basename, dirname, join } from 'node:path'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { DEFAULT_PREFERENCES, SAFE_MODE_PREFERENCES } from '../src/desktop-contract.ts'
 import type { NextDesktopRuntime } from '../src/desktop-runtime.ts'
+import { DEFAULT_OFFLINE_PLUGINS } from '../src/offline-plugins.ts'
 import { NEXT_PACKAGE, NextProfiles } from '../src/profiles.ts'
 import { NextRecovery } from '../src/recovery.ts'
 import { installDesktopFileDrag, installFileActions } from '../src/upstream-family.ts'
@@ -828,10 +829,11 @@ it('starts the selected Profile without setup, tray or window on the headless pl
       expect(app.disableHardwareAcceleration).toHaveBeenCalledOnce()
       expect(fixture.trays).toHaveLength(0)
       expect(fixture.windows).toHaveLength(0)
-      // Setup is skipped as its Skip button does: the optional plugins and Computer Use stay off.
+      // Setup is skipped as its Skip button does: Computer Use stays off, but the six bundled offline
+      // plugins ship enabled by default and remain on after a skip.
       const profiles = new NextProfiles(home)
       expect(profiles.onboardingRequired('desktop')).toBe(false)
-      expect(profiles.features('desktop')).toEqual({ remoteControl: false, market: false })
+      expect(profiles.features('desktop')).toEqual({ remoteControl: false, market: false, offlinePlugins: [...DEFAULT_OFFLINE_PLUGINS] })
       expect(profiles.computerUseEnabled('desktop')).toBe(false)
       expect(fixture.preferences).toMatchObject({ browserAccess: true, networkExposure: 'loopback' })
       // The link appears once its Host is ready, once per Host start, and again when another launch asks.
