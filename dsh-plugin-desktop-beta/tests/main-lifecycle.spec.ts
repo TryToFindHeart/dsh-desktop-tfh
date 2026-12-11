@@ -1754,7 +1754,7 @@ it.each(['complete', 'official', 'skip'] as const)('shows first-run onboarding w
     fixture.start.mockImplementationOnce(async () => {
       expect(manager.onboardingRequired('desktop')).toBe(false)
       expect(manager.features('desktop')).toEqual(outcome === 'skip'
-        ? { market: false, remoteControl: false }
+        ? { market: false, remoteControl: false, offlinePlugins: [...DEFAULT_OFFLINE_PLUGINS] }
         : outcome === 'official'
           ? { market: false, officialMarket: true, remoteControl: false }
           : { market: false, dshMarket: true, remoteControl: true })
