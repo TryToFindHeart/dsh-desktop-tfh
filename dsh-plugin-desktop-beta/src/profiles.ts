@@ -16,7 +16,7 @@ import { removeLinkProjectionsSafely } from '../../dsh-plugin-desktop/src/link-p
 import { insideArchive, unpackedPath } from './asar-archive-policy.ts'
 import { PROFILE_VERSIONED_BUNDLES, PROFILE_TEMPLATES, RETIRED_PROFILE_BUNDLES, profileOverlays } from './upstream-family.ts'
 import { OFFICIAL_IM_BUNDLE } from './upstream-family-labels.ts'
-import { DEFAULT_OFFLINE_PLUGINS, OFFLINE_PLUGIN_NAMES, isOfflinePluginName } from './offline-plugins.ts'
+import { OFFLINE_PLUGIN_NAMES, isOfflinePluginName } from './offline-plugins.ts'
 
 export const NEXT_PACKAGE = fileURLToPath(new URL('../package.json', import.meta.url))
 export const WEB_BUNDLES = [...PROFILE_TEMPLATES.web!.bundles]
@@ -28,12 +28,10 @@ export const TOKENS_ANYWHERE_PACKAGE = '@agents-anywhere/dsh-tokens-anywhere'
 export const COMMUNITY_MARKET_PACKAGE = 'dsh-community-market'
 export const DSH_MARKET_PACKAGE = 'dshmarket'
 export const OFFICIAL_MARKET_PACKAGE = '@deepseek-ai/dsh-experimental-plugin-market-bundle'
-/** Legacy shell shape, now projected from the standard Profile bundle selection. */
-export interface Features { remoteControl: boolean; market: boolean; dshMarket?: boolean; officialMarket?: boolean; /** Bundled plugins the Profile enables; absent means every one of them is off. */
-  offlinePlugins?: string[] }
-export interface OnboardingChoices { features: Features; computerUse: boolean }
-/** SystemYuan defaults: the three bundled capabilities are always on; optional switches stay off. */
-export const DEFAULT_FEATURES: Readonly<Features> = { remoteControl: false, market: false, offlinePlugins: [...DEFAULT_OFFLINE_PLUGINS] }
+// These shapes live in a browser-safe leaf so the native-ui onboarding document can read DEFAULT_FEATURES
+// without pulling this Host module (and cordis-plugin-loader's `new Function`) into its CSP-bound bundle.
+import { DEFAULT_FEATURES, type Features, type OnboardingChoices } from './profile-features.ts'
+export { DEFAULT_FEATURES, type Features, type OnboardingChoices }
 
 interface ProfileManifest {
   dsh: {

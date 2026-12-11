@@ -6,7 +6,7 @@ import { Alert, AlertDescription } from '../../../dsh-plugin-desktop/src/native-
 import { DesktopFrame } from '../../../dsh-plugin-desktop/src/native-ui/shared/DesktopFrame.tsx'
 import type { DesktopBridge, DesktopState } from '../desktop-contract.ts'
 import { OFFLINE_PLUGIN_PAGES } from '../offline-plugins.ts'
-import { DEFAULT_FEATURES } from '../profiles.ts'
+import { DEFAULT_FEATURES } from '../profile-features.ts'
 import './onboarding.css'
 import emblemArtwork from '../../build/app-icon.icon/Assets/systemyuan.svg'
 
