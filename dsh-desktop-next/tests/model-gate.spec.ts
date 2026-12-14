@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { MODEL_CREDENTIAL, MODEL_VERIFY_ENDPOINT, MODELS_SETTINGS_NS, deriveKeyRef, verifyEndpointFor, remoteFailure } from '../src/client/model-gate.ts'
+import { MODEL_CREDENTIAL, MODEL_VERIFY_ENDPOINT, MODELS_SETTINGS_NS, deriveKeyRef, verifyEndpointFor, remoteFailure, readDiscoveredModels } from '../src/client/model-gate.ts'
 import { registerDesktopOnboarding } from '../src/client/onboarding.tsx'
 
 const hooks = vi.hoisted(() => ({ values: [] as unknown[], setters: [] as ReturnType<typeof vi.fn>[], effects: [] as (() => unknown)[], layoutEffects: [] as (() => unknown)[] }))
@@ -42,9 +42,12 @@ function fixture(options: {
   setOk?: boolean
   describeConfigured?: boolean
   describeOk?: boolean
-  status?: number
-  body?: unknown
+  discoverOk?: boolean
+  discovered?: string[]
+  discoverMessage?: string
+  noDiscovery?: boolean
   failDismiss?: boolean
+  modelDraft?: string
 } = {}) {
   const {
     storedProviders,
@@ -53,14 +56,17 @@ function fixture(options: {
     setOk = true,
     describeConfigured = true,
     describeOk = true,
-    status = 200,
-    body = { choices: [{ message: { role: 'assistant', content: 'ok' } }] },
+    discoverOk = true,
+    discovered = ['deepseek-chat'],
+    discoverMessage = 'discovery refused',
+    noDiscovery = false,
     failDismiss = false,
+    modelDraft = 'deepseek-chat',
   } = options
   const snapshot = { profile: 'desktop', required: false, accountPending: true, edition: 'next', restartPending: false, input: { platform: 'darwin' } }
   // useState order in DesktopOnboarding: snapshot, error, revision, busy, routeDraft,
   // displayNameDraft, baseURLDraft, modelDraft, apiKey, verification.
-  hooks.values = [snapshot, '', 0, false, 'acme-gateway', '', 'https://gateway.example/v1', 'deepseek-chat', 'sk-test-key', '']
+  hooks.values = [snapshot, '', 0, false, 'acme-gateway', '', 'https://gateway.example/v1', modelDraft, 'sk-test-key', '']
   hooks.setters = []; hooks.effects = []; hooks.layoutEffects = []
   const credentials = {
     set: vi.fn(async () => setOk ? { ok: true } : { ok: false, error: 'set refused' }),
@@ -76,21 +82,18 @@ function fixture(options: {
     })),
     mutate: vi.fn(async () => mutateOk ? { ok: true } : { ok: false, error: 'mutate refused' }),
   }
+  const discoverModels = vi.fn(async () => discoverOk
+    ? { ok: true, value: discovered.map(id => ({ id })) }
+    : { ok: false, error: discoverMessage })
   const bridge = {
     read: vi.fn(async () => snapshot),
     dismissAccount: vi.fn(async () => { if (failDismiss) throw new Error('dismiss failed') }),
     applyPending: vi.fn(async () => {}),
   }
   vi.stubGlobal('window', { dshDesktopSetup: bridge })
-  vi.stubGlobal('fetch', vi.fn(async () => ({
-    ok: status >= 200 && status < 300,
-    status,
-    text: async () => 'unauthorized',
-    json: async () => body,
-  })))
   let Component: (props: any) => any = () => null
   const ctx = {
-    remote: { credentials, settings },
+    remote: { credentials, settings, ...(noDiscovery ? {} : { llm: { discoverModels } }) },
     slots: {
       inject: (_name: string, callback: () => void) => callback(),
       register: (_options: unknown, component: typeof Component) => { Component = component },
@@ -104,7 +107,7 @@ function fixture(options: {
   })
   const button = primaryButton(result)
   if (!button) throw new Error('primary button not found')
-  return { credentials, settings, bridge, click: () => button.props.onClick() }
+  return { credentials, settings, discoverModels, bridge, click: () => button.props.onClick() }
 }
 
 it('names the credential reference and verification endpoint shared by the gate and the script', () => {
@@ -124,10 +127,19 @@ it('extracts an error message only from a failed Remote result', () => {
   expect(remoteFailure({ ok: false, error: {} })).toBe('远端调用失败')
 })
 
+it('reads a model list out of a Host discovery result', () => {
+  expect(readDiscoveredModels({ ok: true, value: [{ id: 'a' }, { id: 'b' }] }).models?.map(m => m.id)).toEqual(['a', 'b'])
+  expect(readDiscoveredModels({ ok: true, value: [] }).failure).toBeTruthy()
+  expect(readDiscoveredModels({ ok: false, error: 'nope' }).failure).toBe('nope')
+  expect(readDiscoveredModels({ ok: true, value: 'x' as unknown }).failure).toBeTruthy()
+})
+
 it('writes a custom provider route and stores the key under the derived reference', async () => {
   const view = fixture()
   view.click()
   await vi.waitFor(() => expect(view.bridge.dismissAccount).toHaveBeenCalledExactlyOnceWith('desktop'))
+  // The endpoint is interrogated through the Host, never a renderer fetch.
+  expect(view.discoverModels).toHaveBeenCalledWith(MODELS_SETTINGS_NS, expect.objectContaining({ baseURL: 'https://gateway.example/v1', api: 'openai-completions', apiKey: 'sk-test-key' }))
   // Provider declared under the models namespace with the conventional key env.
   expect(view.settings.mutate).toHaveBeenCalledWith(
     MODELS_SETTINGS_NS,
@@ -135,43 +147,79 @@ it('writes a custom provider route and stores the key under the derived referenc
     4,
   )
   expect(view.credentials.set).toHaveBeenCalledWith(keyRef, 'sk-test-key')
-  expect(globalThis.fetch).toHaveBeenCalledOnce()
   expect(view.credentials.unset).not.toHaveBeenCalled()
 })
 
-it('clears the stored key and rolls back the provider when verification fails', async () => {
-  const view = fixture({ status: 401 })
+it('refuses a typed model that the endpoint does not advertise, listing the available ones', async () => {
+  const view = fixture({ discovered: ['qwen3.8-27b', 'other-model'] })
+  // modelDraft is 'deepseek-chat', not in the list: never silently swap it.
   view.click()
-  await vi.waitFor(() => expect(view.credentials.unset).toHaveBeenCalledOnce())
-  expect(view.credentials.set).toHaveBeenCalledOnce()
+  await vi.waitFor(() => expect(hooks.setters[1]).toHaveBeenCalledWith(expect.stringContaining('qwen3.8-27b')))
+  expect(hooks.setters[1]).toHaveBeenCalledWith(expect.stringContaining('deepseek-chat'))
+  expect(view.settings.mutate).not.toHaveBeenCalled()
+  expect(view.credentials.set).not.toHaveBeenCalled()
   expect(view.bridge.dismissAccount).not.toHaveBeenCalled()
-  // Provider rolled back after a verified-false failure.
+})
+
+it('auto-selects the first discovered model only when the model field is left blank', async () => {
+  const view = fixture({ discovered: ['qwen3.8-27b', 'other-model'], modelDraft: '' })
+  view.click()
+  await vi.waitFor(() => expect(view.bridge.dismissAccount).toHaveBeenCalledExactlyOnceWith('desktop'))
+  expect(view.settings.mutate).toHaveBeenCalledWith(
+    MODELS_SETTINGS_NS,
+    [{ op: 'set', path: ['providers', 'acme-gateway'], value: expect.objectContaining({ models: [{ id: 'qwen3.8-27b' }] }) }],
+    4,
+  )
+})
+
+it('does not store the key or write the provider when discovery fails', async () => {
+  const view = fixture({ discoverOk: false, discoverMessage: 'CORS blocked' })
+  view.click()
+  await vi.waitFor(() => expect(hooks.setters[1]).toHaveBeenCalledWith(expect.stringContaining('CORS blocked')))
+  expect(view.settings.mutate).not.toHaveBeenCalled()
+  expect(view.credentials.set).not.toHaveBeenCalled()
+  expect(view.credentials.unset).not.toHaveBeenCalled()
+})
+
+it('refuses when the runtime has no model discovery seam', async () => {
+  const view = fixture({ noDiscovery: true })
+  view.click()
+  await vi.waitFor(() => expect(hooks.setters[1]).toHaveBeenCalledWith(expect.stringContaining('模型发现')))
+  expect(view.settings.mutate).not.toHaveBeenCalled()
+  expect(view.credentials.set).not.toHaveBeenCalled()
+})
+
+it('rolls back the provider when the key cannot be stored', async () => {
+  const view = fixture({ setOk: false })
+  view.click()
+  await vi.waitFor(() => expect(view.settings.mutate).toHaveBeenCalledTimes(2))
   expect(view.settings.mutate).toHaveBeenLastCalledWith(
     MODELS_SETTINGS_NS, [{ op: 'unset', path: ['providers', 'acme-gateway'] }], undefined,
   )
-  expect(hooks.setters[1]).toHaveBeenCalledWith(expect.stringContaining('HTTP 401'))
+  expect(view.credentials.unset).not.toHaveBeenCalled()
+  expect(view.bridge.dismissAccount).not.toHaveBeenCalled()
 })
 
 it('refuses a stored key whose configured flag is not an explicit true', async () => {
   const view = fixture({ describeConfigured: false })
   view.click()
-  await vi.waitFor(() => expect(view.credentials.unset).toHaveBeenCalledOnce())
+  await vi.waitFor(() => expect(hooks.setters[1]).toHaveBeenCalled())
   expect(view.bridge.dismissAccount).not.toHaveBeenCalled()
 })
 
 it('does not proceed when describing the stored key fails', async () => {
   const view = fixture({ describeOk: false })
   view.click()
-  await vi.waitFor(() => expect(view.credentials.unset).toHaveBeenCalledOnce())
-  expect(globalThis.fetch).not.toHaveBeenCalled()
+  await vi.waitFor(() => expect(hooks.setters[1]).toHaveBeenCalled())
+  expect(view.bridge.dismissAccount).not.toHaveBeenCalled()
 })
 
-it('enters only after the provider is declared, the key stored, and a real request succeeds', async () => {
+it('enters only after a model is discovered, the provider is declared and the key stored', async () => {
   const view = fixture()
   view.click()
   await vi.waitFor(() => expect(view.bridge.dismissAccount).toHaveBeenCalledExactlyOnceWith('desktop'))
+  expect(view.discoverModels).toHaveBeenCalledOnce()
   expect(view.settings.mutate).toHaveBeenCalledOnce()
-  expect(globalThis.fetch).toHaveBeenCalledOnce()
   expect(view.credentials.unset).not.toHaveBeenCalled()
 })
 
@@ -186,13 +234,15 @@ it('refuses a provider id already occupied by another key reference', async () =
   const view = fixture({ storedProviders: { 'acme-gateway': { apiKeyEnv: 'SOMEONE_ELSE_API_KEY' } } })
   view.click()
   await vi.waitFor(() => expect(hooks.setters[1]).toHaveBeenCalledWith(expect.stringContaining('已被其他配置占用')))
+  expect(view.discoverModels).not.toHaveBeenCalled()
   expect(view.settings.mutate).not.toHaveBeenCalled()
   expect(view.credentials.set).not.toHaveBeenCalled()
 })
 
-it('keeps a verified key even if dismissing the account fails', async () => {
+it('keeps a stored key even if dismissing the account fails', async () => {
   const view = fixture({ failDismiss: true })
   view.click()
   await vi.waitFor(() => expect(hooks.setters[1]).toHaveBeenCalledWith('dismiss failed'))
   expect(view.credentials.unset).not.toHaveBeenCalled()
+  expect(view.credentials.set).toHaveBeenCalledOnce()
 })

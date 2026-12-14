@@ -89,6 +89,48 @@ export type ModelRemote = {
     /** Describe every registered namespace, so the gate can inspect the stored providers and their revision. */
     describe(): Promise<unknown>
   }
+  /**
+   * The Host-side model discovery seam the Models page uses. Present on the
+   * installed runtime's Remote gateway as `llm`. Optional in the type so a small
+   * test fixture without it still compiles; the gate checks for it at runtime.
+   */
+  llm?: ModelDiscoveryRemote
+}
+
+/** One model entry as advertised by the endpoint during discovery. */
+export type DiscoveredModel = {
+  id: string
+  name?: string
+  contextWindow?: number
+  maxTokens?: number
+  inputModalities?: readonly string[]
+}
+
+/**
+ * The slice of the LLM discovery remote the model gate uses.
+ *
+ * The onboarding originally probed the endpoint with a bare `fetch` from the
+ * renderer. That is blocked the moment the provider endpoint omits an
+ * `Access-Control-Allow-Origin` header for the desktop origin — the browser drops
+ * the response and the gate can only surface a generic `Failed to fetch`. The
+ * official Models page never does this: it asks the Host-side discovery seam
+ * (`ctx.remote.llm.discoverModels`) to interrogate the endpoint, and the Host is a
+ * plain Node process with no CORS policy. Routing the gate through the same seam
+ * fixes the failure and doubles as the "fetch available models" feature.
+ */
+export type ModelDiscoveryRemote = {
+  /**
+   * Ask the Host to list the models an endpoint advertises.
+   * @param settingsNs - namespace whose registered discovery adapter serves this probe (`llm-pi-ai`).
+   * @param request - endpoint, wire protocol and a one-shot credential the Host does not store.
+   * @returns a Host result carrying the model list, or a failure to surface.
+   */
+  discoverModels(settingsNs: string, request: {
+    provider?: string
+    baseURL?: string
+    api?: string
+    apiKey?: string
+  }): Promise<unknown>
 }
 
 export type CredentialDescription = { configured?: boolean }
@@ -104,4 +146,24 @@ export function remoteFailure(result: unknown): string | undefined {
     if (typeof message === 'string' && message) return message
   }
   return '远端调用失败'
+}
+
+/**
+ * Read the model list out of a Host discovery result.
+ *
+ * `ctx.remote.llm.discoverModels` resolves to a `LlmResult`: `{ ok: true, value: DiscoveredModel[] }`
+ * on success, or `{ ok: false, error }` when the endpoint refused or failed. This normalises that
+ * shape and {@link remoteFailure} into a plain outcome the gate can branch on.
+ * @param result - the raw value `discoverModels` resolved to.
+ * @returns `models` on success, or `failure` with a message to show the user.
+ */
+export function readDiscoveredModels(result: unknown): { models?: DiscoveredModel[]; failure?: string } {
+  const failure = remoteFailure(result)
+  if (failure) return { failure }
+  const value = (result as { value?: unknown } | undefined)?.value
+  if (!Array.isArray(value)) return { failure: '模型发现返回了意外结果' }
+  const models = value.filter((entry): entry is DiscoveredModel =>
+    !!entry && typeof entry === 'object' && typeof (entry as { id?: unknown }).id === 'string' && (entry as { id: string }).id.length > 0)
+  if (models.length === 0) return { failure: '端点未返回任何可用模型' }
+  return { models }
 }

@@ -10,7 +10,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-ui-settings-account/client'
 import { Button, Toast } from '@deepseek-ai/dsh-client-ui-primitives'
-import { MODELS_SETTINGS_NS, credentialRef, deriveKeyRef, remoteFailure, verifyEndpointFor, type ModelRemote, type CredentialDescription } from './model-gate.ts'
+import { MODELS_SETTINGS_NS, credentialRef, deriveKeyRef, remoteFailure, readDiscoveredModels, type ModelRemote, type CredentialDescription } from './model-gate.ts'
 import type { DesktopOnboardingBridge, DesktopOnboardingSnapshot } from '../../../dsh-plugin-desktop/src/setup-onboarding-bridge.ts'
 import { ONBOARDING_STYLE_ATTRIBUTE } from './onboarding-style-scope.ts'
 
@@ -94,22 +94,18 @@ function DesktopOnboarding({ bridge, zh, ctx, renderSurface, renderLoading, rend
     if (busy || !snapshot) return
     const route = routeDraft.trim()
     const baseURL = baseURLDraft.trim()
-    const model = modelDraft.trim()
     const key = apiKey.trim()
     // Validate every field the route cannot default before touching the store.
     if (!route) { setError(zh ? '请填写 Provider ID。' : 'Enter a Provider ID.'); return }
     if (!/^[a-z][a-z0-9-]*$/u.test(route)) { setError(zh ? 'Provider ID 必须以小写字母开头，仅含小写字母、数字和连字符。' : 'Provider ID must start with a lowercase letter and contain only lowercase letters, digits and hyphens.'); return }
     if (!baseURL) { setError(zh ? '请填写 API 地址。' : 'Enter the API base URL.'); return }
     if (!/^https?:\/\//u.test(baseURL)) { setError(zh ? 'API 地址必须以 http:// 或 https:// 开头。' : 'The API base URL must start with http:// or https://.'); return }
-    if (!model) { setError(zh ? '请填写模型名称。' : 'Enter a model name.'); return }
     if (!key) { setError(zh ? '请填写 API Key。' : 'Enter an API key.'); return }
     setBusy(true); setError(''); setVerification('')
     const remote = (ctx as unknown as { remote: ModelRemote }).remote
     const keyRef = credentialRef(deriveKeyRef(route))
-    const endpoint = verifyEndpointFor(baseURL)
     let stored = false
     let providerWritten = false
-    let verified = false
     try {
       // A route id this gate already owns (same key reference) is an idempotent
       // re-bind — retry after a failed attempt, or a deliberate update — and is
@@ -128,21 +124,56 @@ function DesktopOnboarding({ bridge, zh, ctx, renderSurface, renderLoading, rend
         throw new Error(zh ? `供应商 ID「${route}」已被其他配置占用，请换一个。` : `Provider ID “${route}” is already used by another provider. Choose another.`)
       }
 
-      // 1) Declare the route in the configurable provider directory, fenced by the
-      // revision just read so a concurrent write is refused instead of overwritten.
-      const profile = { displayName: displayNameDraft.trim() || route, apiKeyEnv: keyRef, api: 'openai-completions', baseURL, models: [{ id: model }] }
+      // 1) Discover the endpoint's models through the Host, not a renderer fetch.
+      //    A renderer fetch is dropped by the browser whenever the provider omits an
+      //    Access-Control-Allow-Origin header for the desktop origin — the original
+      //    "Failed to fetch". The Host is a plain Node process with no CORS policy, so
+      //    asking it to interrogate the endpoint always works and also gives us the
+      //    "fetch available models" the Models page offers. The key is passed as a
+      //    one-shot credential the Host never stores, so nothing is persisted yet.
+      if (!remote.llm?.discoverModels) {
+        throw new Error(zh ? '当前运行时不支持模型发现，请用官方 Models 页面添加供应商。' : 'This runtime cannot discover models; add the provider from the official Models page.')
+      }
+      setVerification(zh ? '正在获取可用模型…' : 'Fetching available models…')
+      const discovery = await remote.llm.discoverModels(MODELS_SETTINGS_NS, { baseURL, api: 'openai-completions', apiKey: key })
+      const { models, failure: discoveryFailure } = readDiscoveredModels(discovery)
+      if (discoveryFailure || !models) throw new Error(discoveryFailure ?? (zh ? '获取模型失败' : 'Model discovery failed'))
+
+      // 2) Pick the model the route will bind. Never silently swap what the user
+      //    typed: a filled model MUST appear in the endpoint's advertised list, or
+      //    the gate fails with the available names so the user can fix it. Only an
+      //    empty field auto-selects the first advertised model (and shows it).
+      const wanted = modelDraft.trim()
+      const advertised = wanted ? models.find(model => model.id === wanted) : undefined
+      let chosenModel: { id: string } | undefined
+      if (wanted) {
+        if (!advertised) {
+          const names = models.map(model => model.id).join(zh ? '、' : ', ')
+          throw new Error(zh
+            ? `模型「${wanted}」不在该端点的可用列表里。可用模型：${names}。请修改模型名或留空以使用第一个。`
+            : `Model “${wanted}” is not offered by this endpoint. Available: ${names}. Fix the name or leave it blank to use the first.`)
+        }
+        chosenModel = advertised
+      } else {
+        chosenModel = models[0]
+        if (!chosenModel) throw new Error(zh ? '获取模型失败' : 'Model discovery failed')
+        setModelDraft(chosenModel.id)
+      }
+      setVerification(zh ? `已获取 ${models.length} 个模型，正在保存供应商…` : `Found ${models.length} model(s). Saving the provider…`)
+
+      // 3) Declare the route in the configurable provider directory, fenced by the
+      //    revision just read so a concurrent write is refused instead of overwritten.
+      const profile = { displayName: displayNameDraft.trim() || route, apiKeyEnv: keyRef, api: 'openai-completions', baseURL, models: [{ id: chosenModel.id }] }
       const written = await remote.settings.mutate(MODELS_SETTINGS_NS, [{ op: 'set', path: ['providers', route], value: profile }], target?.revision)
       const writeFailure = remoteFailure(written)
       if (writeFailure) throw new Error(writeFailure)
       providerWritten = true
-      setVerification(zh ? '供应商已添加，正在保存密钥…' : 'Provider added. Saving the key…')
 
-      // 2) Store the key the route reads.
+      // 4) Store the key the route reads.
       const saved = await remote.credentials.set(keyRef, key)
       const saveFailure = remoteFailure(saved)
       if (saveFailure) throw new Error(saveFailure)
       stored = true
-      setVerification(zh ? '密钥已保存，正在验证模型…' : 'Key saved. Verifying the model…')
 
       // Fail closed: only an explicit true proves the key reached the credential store.
       const described = await remote.credentials.describe([keyRef])
@@ -153,46 +184,19 @@ function DesktopOnboarding({ bridge, zh, ctx, renderSurface, renderLoading, rend
         throw new Error(zh ? '密钥未能写入凭据存储，请重试。' : 'The key was not stored. Please retry.')
       }
 
-      // 3) Prove the endpoint answers a real chat-completions request.
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
-        body: JSON.stringify({ model, messages: [{ role: 'user', content: 'hi' }], max_tokens: 1, stream: false }),
-      })
-      if (!response.ok) {
-        const detail = await response.text().catch(() => '')
-        throw new Error(zh ? `模型验证失败（HTTP ${response.status}）：${detail.slice(0, 300)}`
-          : `Model verification failed (HTTP ${response.status}): ${detail.slice(0, 300)}`)
-      }
-      const body = await response.json().catch(() => null) as { choices?: unknown[] } | null
-      if (!body || !Array.isArray(body.choices) || body.choices.length === 0) {
-        throw new Error(zh ? '模型返回了空响应，请检查 API Key 与模型名。' : 'The model returned no completion. Check the API key and model name.')
-      }
-      verified = true
-
-      setVerification(zh ? '验证通过，正在进入…' : 'Verified. Opening…')
+      setVerification(zh ? `供应商「${profile.displayName}」已就绪，正在进入…` : `Provider “${profile.displayName}” is ready. Opening…`)
       await bridge.dismissAccount(snapshot.profile)
       const next = snapshot.restartPending ? pendingSnapshot(await bridge.read()) : null
       setSnapshot(next)
     } catch (cause) {
-      // A key that was written but never proved usable must not linger in the
-      // credential store; remove it so a failed gate leaves no active key behind.
-      if (stored && !verified) {
-        try {
-          const removed = await remote.credentials.unset(keyRef)
-          const removeFailure = remoteFailure(removed)
-          if (removeFailure) throw new Error(removeFailure)
-        } catch {
-          // Best-effort cleanup: never mask the original verification error.
-        }
-      }
       // Roll back a provider entry this attempt created, so a failed bind leaves the
-      // directory as it was instead of pointing at a route with no usable key.
-      if (providerWritten && !verified) {
+      // directory as it was instead of pointing at a route with no usable key. (The
+      // key is written last, so a discovery or write failure never leaves a stored key.)
+      if (providerWritten && !stored) {
         try {
           await remote.settings.mutate(MODELS_SETTINGS_NS, [{ op: 'unset', path: ['providers', route] }], undefined)
         } catch {
-          // Best-effort rollback: never mask the original verification error.
+          // Best-effort rollback: never mask the original error.
         }
       }
       setError(cause instanceof Error ? cause.message : String(cause))
@@ -228,7 +232,7 @@ function DesktopOnboarding({ bridge, zh, ctx, renderSurface, renderLoading, rend
     <div>
       <h1 id="desktop-model-title">{zh ? '模型设置' : 'Model setup'}</h1>
       <p>{zh ? `为 Profile「${snapshot.profile}」绑定模型。必须设置并验证通过，才能进入系统院智能体。` : `Connect a model for Profile “${snapshot.profile}”. Setup and verification are required before SystemYuan can be used.`}</p>
-      <p>{zh ? '这一步无法跳过。可以把任意兼容 OpenAI 协议的模型供应商接入进来，配置会写入本机，并通过一次真实请求确认模型可用。' : 'This step cannot be skipped. Connect any OpenAI-compatible model provider; its configuration is stored locally and a real request confirms it works.'}</p>
+      <p>{zh ? '这一步无法跳过。可以把任意兼容 OpenAI 协议的模型供应商接入进来，配置会写入本机；点下面的按钮会先从该供应商拉取可用模型，再保存为自定义供应商。' : 'This step cannot be skipped. Connect any OpenAI-compatible model provider; its configuration is stored locally. The button below first fetches the provider\'s available models, then saves it as a custom provider.'}</p>
       <div className="dshDesktopModelFields" style={{ display: 'grid', gap: 12, marginTop: 24 }}>
         <label style={{ display: 'grid', gap: 6 }}>
           <span>{zh ? 'Provider ID' : 'Provider ID'}</span>
@@ -252,7 +256,7 @@ function DesktopOnboarding({ bridge, zh, ctx, renderSurface, renderLoading, rend
             style={{ padding: '10px 12px', borderRadius: 8, border: '1px solid var(--dsh-border, #888)', background: 'transparent', color: 'inherit' }} />
         </label>
         <label style={{ display: 'grid', gap: 6 }}>
-          <span>{zh ? '模型名称' : 'Model name'}</span>
+          <span>{zh ? '模型名称（可选，留空将自动选用拉取到的第一个模型）' : 'Model name (optional; leave blank to use the first discovered model)'}</span>
           <input type="text" value={modelDraft} autoComplete="off" disabled={busy}
             placeholder="deepseek-chat"
             onChange={event => setModelDraft(event.target.value)}
@@ -270,7 +274,7 @@ function DesktopOnboarding({ bridge, zh, ctx, renderSurface, renderLoading, rend
       {verification && <p role="status">{verification}</p>}
       <div className="dshDesktopAccountActions">
         <Button variant="primary" disabled={busy} onClick={() => { void verifyAndEnter() }}>
-          {busy ? (zh ? '验证中…' : 'Verifying…') : (zh ? '验证并进入' : 'Verify and continue')}
+          {busy ? (zh ? '获取模型中…' : 'Fetching models…') : (zh ? '获取模型并进入' : 'Fetch models and continue')}
         </Button>
       </div>
     </div>
