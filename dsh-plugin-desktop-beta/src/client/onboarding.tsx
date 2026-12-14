@@ -58,6 +58,8 @@ function DesktopOnboarding({ bridge, zh, ctx, renderSurface, renderLoading, rend
   const [baseURLDraft, setBaseURLDraft] = useState('')
   const [modelDraft, setModelDraft] = useState('')
   const [availableModels, setAvailableModels] = useState<readonly string[]>([])
+  const [probeStatus, setProbeStatus] = useState<'idle' | 'checking' | 'ok' | 'fail'>('idle')
+  const [probeMessage, setProbeMessage] = useState('')
   const [apiKey, setApiKey] = useState('')
   const [verification, setVerification] = useState('')
   // Desktop content and its loading state occupy the official surface with the onboarding-only
@@ -119,6 +121,46 @@ function DesktopOnboarding({ bridge, zh, ctx, renderSurface, renderLoading, rend
   }
 
   /**
+   * Lightweight reachability probe for a hand-typed model, run on blur.
+   *
+   * A hand-typed model name is honoured as-is when binding (the user's choice wins),
+   * but we still owe the user an honest signal that the endpoint + key actually work
+   * before they hit Save — otherwise a typo'd base URL or key sails through and only
+   * fails at the first chat. This asks the Host to discover the endpoint's models:
+   * an answer proves the endpoint and key are reachable (green pass); a refusal
+   * surfaces as a red hint. It never blocks saving — the user may knowingly continue.
+   */
+  async function probeModel() {
+    if (busy || probeStatus === 'checking') return
+    const baseURL = baseURLDraft.trim()
+    const key = apiKey.trim()
+    const wanted = modelDraft.trim()
+    if (!baseURL || !key || !wanted) { setProbeStatus('idle'); setProbeMessage(''); return }
+    if (!/^https?:\/\//u.test(baseURL)) { setProbeStatus('fail'); setProbeMessage(zh ? 'API 地址必须以 http:// 或 https:// 开头' : 'The API base URL must start with http:// or https://'); return }
+    const remote = (ctx as unknown as { remote: ModelRemote }).remote
+    if (!remote.llm?.discoverModels) { setProbeStatus('idle'); setProbeMessage(''); return }
+    setProbeStatus('checking'); setProbeMessage('')
+    try {
+      const discovery = await remote.llm.discoverModels(MODELS_SETTINGS_NS, { baseURL, api: 'openai-completions', apiKey: key })
+      const { models, failure } = readDiscoveredModels(discovery)
+      if (failure || !models) {
+        setProbeStatus('fail')
+        setProbeMessage(failure ?? (zh ? '端点探测失败' : 'Endpoint probe failed'))
+        return
+      }
+      setAvailableModels(models.map(model => model.id))
+      const known = models.some(model => model.id === wanted)
+      setProbeStatus('ok')
+      setProbeMessage(known
+        ? (zh ? '已通过：端点可用，且列出了该模型' : 'Passed: endpoint reachable and lists this model')
+        : (zh ? '端点可用，但未列出该模型（仍可手动保存）' : 'Endpoint reachable, but does not list this model (you can still save)'))
+    } catch (cause) {
+      setProbeStatus('fail')
+      setProbeMessage(cause instanceof Error ? cause.message : String(cause))
+    }
+  }
+
+  /**
    * Bind a real custom model provider, then prove the endpoint answers a request.
    *
    * This writes a `providers` entry under the Models settings namespace (the same
@@ -143,10 +185,13 @@ function DesktopOnboarding({ bridge, zh, ctx, renderSurface, renderLoading, rend
     let stored = false
     let providerWritten = false
     try {
-      // A route id this gate already owns (same key reference) is an idempotent
-      // re-bind — retry after a failed attempt, or a deliberate update — and is
-      // overwritten in place. A different route that merely shares the id belongs to
-      // the user, so refuse rather than silently repoint or orphan its credential.
+      // A route id this gate already owns — a provider whose key env is EXACTLY the one
+      // this gate derives (`deriveKeyRef(route)`) — is an idempotent re-bind (retry after
+      // a failed attempt, or a deliberate update) and is overwritten in place. A different
+      // provider that merely shares the route but reads a different key env was created by
+      // the user on the Models page, so refuse rather than silently repoint or orphan it.
+      // (The check is not vacuous: `existing.apiKeyEnv` is whatever the stored provider
+      // declares, which for a hand-made provider need not be our derived reference.)
       const describedSettings = await remote.settings.describe()
       const describeSettingsFailure = remoteFailure(describedSettings)
       if (describeSettingsFailure) throw new Error(describeSettingsFailure)
@@ -193,7 +238,9 @@ function DesktopOnboarding({ bridge, zh, ctx, renderSurface, renderLoading, rend
       const chosenModel = { id: chosenModelId }
 
       // 3) Declare the route in the configurable provider directory, fenced by the
-      //    revision just read so a concurrent write is refused instead of overwritten.
+      //    revision just read (when the namespace already exists) so a concurrent write
+      //    is refused instead of overwritten. A first-time namespace has no revision to
+      //    fence, so undefined opens the namespace as expected.
       const profile = { displayName: displayNameDraft.trim() || route, apiKeyEnv: keyRef, api: 'openai-completions', baseURL, models: [{ id: chosenModel.id }] }
       const written = await remote.settings.mutate(MODELS_SETTINGS_NS, [{ op: 'set', path: ['providers', route], value: profile }], target?.revision)
       const writeFailure = remoteFailure(written)
@@ -292,7 +339,8 @@ function DesktopOnboarding({ bridge, zh, ctx, renderSurface, renderLoading, rend
             <input type="text" value={modelDraft} autoComplete="off" disabled={busy}
               list="dshDesktopModelOptions"
               placeholder="deepseek-chat"
-              onChange={event => setModelDraft(event.target.value)}
+              onChange={event => { setModelDraft(event.target.value); setProbeStatus('idle'); setProbeMessage('') }}
+              onBlur={() => { void probeModel() }}
               style={{ flex: 1, padding: '10px 12px', borderRadius: 8, border: '1px solid var(--dsh-border, #888)', background: 'transparent', color: 'inherit' }} />
             <datalist id="dshDesktopModelOptions">
               {(availableModels ?? []).map(id => <option key={id} value={id} />)}
@@ -301,6 +349,9 @@ function DesktopOnboarding({ bridge, zh, ctx, renderSurface, renderLoading, rend
               {zh ? '获取模型' : 'Fetch models'}
             </Button>
           </span>
+          {probeStatus === 'checking' && <span role="status" style={{ fontSize: 12, opacity: 0.8 }}>{zh ? '● 正在探测端点…' : '● Probing endpoint…'}</span>}
+          {probeStatus === 'ok' && <span role="status" style={{ fontSize: 12, color: 'var(--dsh-success, #16a34a)' }}>● {probeMessage}</span>}
+          {probeStatus === 'fail' && <span role="alert" style={{ fontSize: 12, color: 'var(--dsh-error, #dc2626)' }}>● {probeMessage}</span>}
         </label>
         <label style={{ display: 'grid', gap: 6 }}>
           <span>{zh ? 'API 密钥' : 'API key'}</span>

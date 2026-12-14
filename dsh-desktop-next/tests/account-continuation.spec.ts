@@ -19,7 +19,7 @@ afterEach(() => { vi.unstubAllGlobals() })
 
 function fixture(signedIn: boolean, failDismiss = false, overrides = {}) {
   const snapshot = { profile: 'work', required: false, accountPending: true, edition: 'desktop', restartPending: false, input: { platform: 'darwin' }, ...overrides }
-  hooks.values = [snapshot, '', 0, false]; hooks.setters = []; hooks.effects = []
+  hooks.values = [snapshot, '', 0, false, '', '', '', '', [], 'idle', '', '', '']; hooks.setters = []; hooks.effects = []
   const bridge = {
     read: vi.fn(async (): Promise<typeof snapshot | null> => snapshot),
     dismissAccount: vi.fn(async () => { if (failDismiss) throw new Error('save failed') }),
@@ -37,7 +37,7 @@ function fixture(signedIn: boolean, failDismiss = false, overrides = {}) {
     openLogin, renderNext, renderLoading, renderSurface: (value: unknown) => value }
   const result = Component(props)
   const renderWithSnapshot = (value: unknown) => {
-    hooks.values = [value, '', 0, false]
+    hooks.values = [value, '', 0, false, '', '', '', '', [], 'idle', '', '', '']
     return Component(props)
   }
   return { bridge, openLogin, result, snapshot, renderNext, renderWithSnapshot }

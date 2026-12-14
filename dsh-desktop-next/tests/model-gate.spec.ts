@@ -32,6 +32,22 @@ function buttonByVariant(node: any, variant: string): any {
   return undefined
 }
 
+/** Find a rendered `<input>` by its placeholder in the onboarding tree. */
+function inputByPlaceholder(node: any, placeholder: string): any {
+  if (!node || typeof node !== 'object') return undefined
+  if (node.type === 'input' && node.props?.placeholder === placeholder) return node
+  const children = node.props?.children
+  if (Array.isArray(children)) {
+    for (const child of children) {
+      const found = inputByPlaceholder(child, placeholder)
+      if (found) return found
+    }
+  } else if (children && typeof children === 'object') {
+    return inputByPlaceholder(children, placeholder)
+  }
+  return undefined
+}
+
 const keyRef = deriveKeyRef('acme-gateway')
 
 /** Render the gate with a pre-filled custom-provider form and configurable fixtures. */
@@ -65,8 +81,9 @@ function fixture(options: {
   } = options
   const snapshot = { profile: 'desktop', required: false, accountPending: true, edition: 'next', restartPending: false, input: { platform: 'darwin' } }
   // useState order in DesktopOnboarding: snapshot, error, revision, busy, routeDraft,
-  // displayNameDraft, baseURLDraft, modelDraft, availableModels, apiKey, verification.
-  hooks.values = [snapshot, '', 0, false, 'acme-gateway', '', 'https://gateway.example/v1', modelDraft, [], 'sk-test-key', '']
+  // displayNameDraft, baseURLDraft, modelDraft, availableModels, probeStatus, probeMessage,
+  // apiKey, verification.
+  hooks.values = [snapshot, '', 0, false, 'acme-gateway', '', 'https://gateway.example/v1', modelDraft, [], 'idle', '', 'sk-test-key', '']
   hooks.setters = []; hooks.effects = []; hooks.layoutEffects = []
   const credentials = {
     set: vi.fn(async () => setOk ? { ok: true } : { ok: false, error: 'set refused' }),
@@ -107,9 +124,10 @@ function fixture(options: {
   })
   const submit = buttonByVariant(tree, 'primary')
   const fetch = buttonByVariant(tree, 'outline')
+  const modelInput = inputByPlaceholder(tree, 'deepseek-chat')
   if (!submit) throw new Error('primary (submit) button not found')
   if (!fetch) throw new Error('outline (fetch models) button not found')
-  return { credentials, settings, discoverModels, bridge, click: () => submit.props.onClick(), clickFetch: () => fetch.props.onClick() }
+  return { credentials, settings, discoverModels, bridge, click: () => submit.props.onClick(), clickFetch: () => fetch.props.onClick(), blurModel: () => modelInput?.props.onBlur?.() }
 }
 
 it('names the credential reference and verification endpoint shared by the gate and the script', () => {
@@ -304,4 +322,38 @@ it('keeps a stored key even if dismissing the account fails', async () => {
   await vi.waitFor(() => expect(hooks.setters[1]).toHaveBeenCalledWith('dismiss failed'))
   expect(view.credentials.unset).not.toHaveBeenCalled()
   expect(view.credentials.set).toHaveBeenCalledOnce()
+})
+
+it('probes the endpoint on blur and reports a green pass when it lists the typed model', async () => {
+  const view = fixture({ discovered: ['deepseek-chat', 'other'], modelDraft: 'deepseek-chat' })
+  view.blurModel()
+  await vi.waitFor(() => expect(view.discoverModels).toHaveBeenCalledOnce())
+  expect(view.discoverModels).toHaveBeenCalledWith(MODELS_SETTINGS_NS, expect.objectContaining({ baseURL: 'https://gateway.example/v1', apiKey: 'sk-test-key' }))
+  // probeStatus setter is index 9; it must flip to 'ok' and never save anything.
+  expect(hooks.setters[8]).toHaveBeenCalledWith(['deepseek-chat', 'other'])
+  expect(hooks.setters[9]).toHaveBeenCalledWith('ok')
+  expect(view.settings.mutate).not.toHaveBeenCalled()
+  expect(view.credentials.set).not.toHaveBeenCalled()
+})
+
+it('probes on blur and reports a red failure when the endpoint refuses, without blocking save', async () => {
+  const view = fixture({ discoverOk: false, discoverMessage: 'connection refused', modelDraft: 'deepseek-chat' })
+  view.blurModel()
+  await vi.waitFor(() => expect(hooks.setters[9]).toHaveBeenCalledWith('fail'))
+  expect(view.settings.mutate).not.toHaveBeenCalled()
+  // Blur alone never persists; saving still succeeds with the hand-typed model afterwards.
+  view.click()
+  await vi.waitFor(() => expect(view.bridge.dismissAccount).toHaveBeenCalledExactlyOnceWith('desktop'))
+  expect(view.settings.mutate).toHaveBeenCalledWith(
+    MODELS_SETTINGS_NS,
+    [{ op: 'set', path: ['providers', 'acme-gateway'], value: expect.objectContaining({ models: [{ id: 'deepseek-chat' }] }) }],
+    4,
+  )
+})
+
+it('does not probe when the form is incomplete', async () => {
+  const view = fixture({ modelDraft: '' })
+  view.blurModel()
+  // No model typed -> no probe, status stays idle.
+  expect(view.discoverModels).not.toHaveBeenCalled()
 })
