@@ -57,6 +57,7 @@ function DesktopOnboarding({ bridge, zh, ctx, renderSurface, renderLoading, rend
   const [displayNameDraft, setDisplayNameDraft] = useState('')
   const [baseURLDraft, setBaseURLDraft] = useState('')
   const [modelDraft, setModelDraft] = useState('')
+  const [availableModels, setAvailableModels] = useState<readonly string[]>([])
   const [apiKey, setApiKey] = useState('')
   const [verification, setVerification] = useState('')
   // Desktop content and its loading state occupy the official surface with the onboarding-only
@@ -81,6 +82,41 @@ function DesktopOnboarding({ bridge, zh, ctx, renderSurface, renderLoading, rend
     }).catch(cause => { if (!disposed) setError(String(cause)) })
     return () => { disposed = true }
   }, [bridge, snapshot, accountStatus])
+
+  /**
+   * Fetch the endpoint's advertised models into the picker without saving anything.
+   *
+   * Uses the same Host-side `discoverModels` channel as binding, so an endpoint that
+   * omits CORS headers still lists its models here. The result populates a datalist
+   * the user can pick from; they may still type a model name by hand instead.
+   */
+  async function fetchModels() {
+    if (busy) return
+    const baseURL = baseURLDraft.trim()
+    const key = apiKey.trim()
+    if (!baseURL) { setError(zh ? '请先填写 API 地址。' : 'Enter the API base URL first.'); return }
+    if (!/^https?:\/\//u.test(baseURL)) { setError(zh ? 'API 地址必须以 http:// 或 https:// 开头。' : 'The API base URL must start with http:// or https://.'); return }
+    setBusy(true); setError(''); setVerification('')
+    const remote = (ctx as unknown as { remote: ModelRemote }).remote
+    try {
+      if (!remote.llm?.discoverModels) {
+        throw new Error(zh ? '当前运行时不支持模型发现，请直接手动填写模型名称。' : 'This runtime cannot discover models; type the model name manually.')
+      }
+      setVerification(zh ? '正在获取可用模型…' : 'Fetching available models…')
+      const discovery = await remote.llm.discoverModels(MODELS_SETTINGS_NS, { baseURL, api: 'openai-completions', apiKey: key })
+      const { models, failure } = readDiscoveredModels(discovery)
+      if (failure || !models) throw new Error(failure ?? (zh ? '获取模型失败' : 'Model discovery failed'))
+      const ids = models.map(model => model.id)
+      setAvailableModels(ids)
+      if (!modelDraft.trim() && ids[0]) setModelDraft(ids[0])
+      setVerification(zh ? `已获取 ${ids.length} 个模型，可从下拉中选择，或直接手动填写。` : `Found ${ids.length} model(s). Pick one below, or type a name manually.`)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : String(cause))
+      setVerification('')
+    } finally {
+      setBusy(false)
+    }
+  }
 
   /**
    * Bind a real custom model provider, then prove the endpoint answers a request.
@@ -131,35 +167,30 @@ function DesktopOnboarding({ bridge, zh, ctx, renderSurface, renderLoading, rend
       //    asking it to interrogate the endpoint always works and also gives us the
       //    "fetch available models" the Models page offers. The key is passed as a
       //    one-shot credential the Host never stores, so nothing is persisted yet.
-      if (!remote.llm?.discoverModels) {
-        throw new Error(zh ? '当前运行时不支持模型发现，请用官方 Models 页面添加供应商。' : 'This runtime cannot discover models; add the provider from the official Models page.')
-      }
-      setVerification(zh ? '正在获取可用模型…' : 'Fetching available models…')
-      const discovery = await remote.llm.discoverModels(MODELS_SETTINGS_NS, { baseURL, api: 'openai-completions', apiKey: key })
-      const { models, failure: discoveryFailure } = readDiscoveredModels(discovery)
-      if (discoveryFailure || !models) throw new Error(discoveryFailure ?? (zh ? '获取模型失败' : 'Model discovery failed'))
-
-      // 2) Pick the model the route will bind. Never silently swap what the user
-      //    typed: a filled model MUST appear in the endpoint's advertised list, or
-      //    the gate fails with the available names so the user can fix it. Only an
-      //    empty field auto-selects the first advertised model (and shows it).
-      const wanted = modelDraft.trim()
-      const advertised = wanted ? models.find(model => model.id === wanted) : undefined
-      let chosenModel: { id: string } | undefined
-      if (wanted) {
-        if (!advertised) {
-          const names = models.map(model => model.id).join(zh ? '、' : ', ')
-          throw new Error(zh
-            ? `模型「${wanted}」不在该端点的可用列表里。可用模型：${names}。请修改模型名或留空以使用第一个。`
-            : `Model “${wanted}” is not offered by this endpoint. Available: ${names}. Fix the name or leave it blank to use the first.`)
+      //    A model the user typed by hand is always honoured as-is — the user's choice
+      //    wins, even if the endpoint's list is unavailable or does not advertise it
+      //    (an endpoint may hide its list or add models on the fly). Discovery only
+      //    fills an empty field (first advertised model) or populates the dropdown.
+      const typedModel = modelDraft.trim()
+      let chosenModelId = typedModel
+      if (!chosenModelId && remote.llm?.discoverModels) {
+        setVerification(zh ? '正在获取可用模型…' : 'Fetching available models…')
+        const discovery = await remote.llm.discoverModels(MODELS_SETTINGS_NS, { baseURL, api: 'openai-completions', apiKey: key })
+        const { models, failure: discoveryFailure } = readDiscoveredModels(discovery)
+        if (discoveryFailure || !models) {
+          throw new Error(discoveryFailure ?? (zh ? '获取模型失败，请手动填写模型名称。' : 'Model discovery failed; type the model name manually.'))
         }
-        chosenModel = advertised
-      } else {
-        chosenModel = models[0]
-        if (!chosenModel) throw new Error(zh ? '获取模型失败' : 'Model discovery failed')
-        setModelDraft(chosenModel.id)
+        const ids = models.map(model => model.id)
+        setAvailableModels(ids)
+        // Empty field: fall back to the first advertised model and show it.
+        chosenModelId = ids[0] ?? ''
+        if (chosenModelId) setModelDraft(chosenModelId)
+        setVerification(zh ? `已获取 ${models.length} 个模型，正在保存供应商…` : `Found ${models.length} model(s). Saving the provider…`)
       }
-      setVerification(zh ? `已获取 ${models.length} 个模型，正在保存供应商…` : `Found ${models.length} model(s). Saving the provider…`)
+      if (!chosenModelId) {
+        throw new Error(zh ? '请填写模型名称，或点击「获取模型」后从下拉中选择。' : 'Enter a model name, or click “Fetch models” and pick one.')
+      }
+      const chosenModel = { id: chosenModelId }
 
       // 3) Declare the route in the configurable provider directory, fenced by the
       //    revision just read so a concurrent write is refused instead of overwritten.
@@ -256,11 +287,20 @@ function DesktopOnboarding({ bridge, zh, ctx, renderSurface, renderLoading, rend
             style={{ padding: '10px 12px', borderRadius: 8, border: '1px solid var(--dsh-border, #888)', background: 'transparent', color: 'inherit' }} />
         </label>
         <label style={{ display: 'grid', gap: 6 }}>
-          <span>{zh ? '模型名称（可选，留空将自动选用拉取到的第一个模型）' : 'Model name (optional; leave blank to use the first discovered model)'}</span>
-          <input type="text" value={modelDraft} autoComplete="off" disabled={busy}
-            placeholder="deepseek-chat"
-            onChange={event => setModelDraft(event.target.value)}
-            style={{ padding: '10px 12px', borderRadius: 8, border: '1px solid var(--dsh-border, #888)', background: 'transparent', color: 'inherit' }} />
+          <span>{zh ? '模型名称（可手动填写，或点右侧按钮获取后从下拉选择）' : 'Model name (type it, or fetch and pick from the list)'}</span>
+          <span style={{ display: 'flex', gap: 8 }}>
+            <input type="text" value={modelDraft} autoComplete="off" disabled={busy}
+              list="dshDesktopModelOptions"
+              placeholder="deepseek-chat"
+              onChange={event => setModelDraft(event.target.value)}
+              style={{ flex: 1, padding: '10px 12px', borderRadius: 8, border: '1px solid var(--dsh-border, #888)', background: 'transparent', color: 'inherit' }} />
+            <datalist id="dshDesktopModelOptions">
+              {(availableModels ?? []).map(id => <option key={id} value={id} />)}
+            </datalist>
+            <Button variant="outline" disabled={busy} onClick={() => { void fetchModels() }}>
+              {zh ? '获取模型' : 'Fetch models'}
+            </Button>
+          </span>
         </label>
         <label style={{ display: 'grid', gap: 6 }}>
           <span>{zh ? 'API 密钥' : 'API key'}</span>
@@ -274,7 +314,7 @@ function DesktopOnboarding({ bridge, zh, ctx, renderSurface, renderLoading, rend
       {verification && <p role="status">{verification}</p>}
       <div className="dshDesktopAccountActions">
         <Button variant="primary" disabled={busy} onClick={() => { void verifyAndEnter() }}>
-          {busy ? (zh ? '获取模型中…' : 'Fetching models…') : (zh ? '获取模型并进入' : 'Fetch models and continue')}
+          {busy ? (zh ? '保存中…' : 'Saving…') : (zh ? '保存并进入' : 'Save and continue')}
         </Button>
       </div>
     </div>

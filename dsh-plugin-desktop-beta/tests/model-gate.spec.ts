@@ -16,18 +16,18 @@ vi.mock('react', async importOriginal => ({
 vi.mock('@deepseek-ai/dsh-client-ui-primitives', () => ({ Button: 'button', Toast: 'official-toast' }))
 afterEach(() => { vi.unstubAllGlobals() })
 
-/** Find the primary `Verify and continue` button in the rendered onboarding tree. */
-function primaryButton(node: any): any {
+/** Find a rendered `<button>` by its variant in the onboarding tree. */
+function buttonByVariant(node: any, variant: string): any {
   if (!node || typeof node !== 'object') return undefined
-  if (node.type === 'button' && node.props?.variant === 'primary') return node
+  if (node.type === 'button' && node.props?.variant === variant) return node
   const children = node.props?.children
   if (Array.isArray(children)) {
     for (const child of children) {
-      const found = primaryButton(child)
+      const found = buttonByVariant(child, variant)
       if (found) return found
     }
   } else if (children && typeof children === 'object') {
-    return primaryButton(children)
+    return buttonByVariant(children, variant)
   }
   return undefined
 }
@@ -65,8 +65,8 @@ function fixture(options: {
   } = options
   const snapshot = { profile: 'desktop', required: false, accountPending: true, edition: 'next', restartPending: false, input: { platform: 'darwin' } }
   // useState order in DesktopOnboarding: snapshot, error, revision, busy, routeDraft,
-  // displayNameDraft, baseURLDraft, modelDraft, apiKey, verification.
-  hooks.values = [snapshot, '', 0, false, 'acme-gateway', '', 'https://gateway.example/v1', modelDraft, 'sk-test-key', '']
+  // displayNameDraft, baseURLDraft, modelDraft, availableModels, apiKey, verification.
+  hooks.values = [snapshot, '', 0, false, 'acme-gateway', '', 'https://gateway.example/v1', modelDraft, [], 'sk-test-key', '']
   hooks.setters = []; hooks.effects = []; hooks.layoutEffects = []
   const credentials = {
     set: vi.fn(async () => setOk ? { ok: true } : { ok: false, error: 'set refused' }),
@@ -101,13 +101,15 @@ function fixture(options: {
     locale: { getLocale: () => ({ active: 'zh-CN' }) },
   }
   registerDesktopOnboarding(ctx as any)
-  const result = Component({
+  const tree = Component({
     bridge, zh: true, ctx, accountStatus: 'signed-out', openLogin: vi.fn(), renderNext: vi.fn(),
     renderLoading: vi.fn(() => 'Loading'), renderSurface: (value: unknown) => value,
   })
-  const button = primaryButton(result)
-  if (!button) throw new Error('primary button not found')
-  return { credentials, settings, discoverModels, bridge, click: () => button.props.onClick() }
+  const submit = buttonByVariant(tree, 'primary')
+  const fetch = buttonByVariant(tree, 'outline')
+  if (!submit) throw new Error('primary (submit) button not found')
+  if (!fetch) throw new Error('outline (fetch models) button not found')
+  return { credentials, settings, discoverModels, bridge, click: () => submit.props.onClick(), clickFetch: () => fetch.props.onClick() }
 }
 
 it('names the credential reference and verification endpoint shared by the gate and the script', () => {
@@ -135,7 +137,8 @@ it('reads a model list out of a Host discovery result', () => {
 })
 
 it('writes a custom provider route and stores the key under the derived reference', async () => {
-  const view = fixture()
+  // Blank model: the gate discovers the endpoint, then binds the first advertised model.
+  const view = fixture({ modelDraft: '' })
   view.click()
   await vi.waitFor(() => expect(view.bridge.dismissAccount).toHaveBeenCalledExactlyOnceWith('desktop'))
   // The endpoint is interrogated through the Host, never a renderer fetch.
@@ -150,15 +153,52 @@ it('writes a custom provider route and stores the key under the derived referenc
   expect(view.credentials.unset).not.toHaveBeenCalled()
 })
 
-it('refuses a typed model that the endpoint does not advertise, listing the available ones', async () => {
-  const view = fixture({ discovered: ['qwen3.8-27b', 'other-model'] })
-  // modelDraft is 'deepseek-chat', not in the list: never silently swap it.
+it('honours a hand-typed model even when the endpoint advertises a different list', async () => {
+  // Manual entry wins: the typed model is bound as-is, discovery is not even needed.
+  const view = fixture({ discovered: ['qwen3.8-27b', 'other-model'], modelDraft: 'my-private-model' })
   view.click()
-  await vi.waitFor(() => expect(hooks.setters[1]).toHaveBeenCalledWith(expect.stringContaining('qwen3.8-27b')))
-  expect(hooks.setters[1]).toHaveBeenCalledWith(expect.stringContaining('deepseek-chat'))
+  await vi.waitFor(() => expect(view.bridge.dismissAccount).toHaveBeenCalledExactlyOnceWith('desktop'))
+  expect(view.discoverModels).not.toHaveBeenCalled()
+  expect(view.settings.mutate).toHaveBeenCalledWith(
+    MODELS_SETTINGS_NS,
+    [{ op: 'set', path: ['providers', 'acme-gateway'], value: expect.objectContaining({ models: [{ id: 'my-private-model' }] }) }],
+    4,
+  )
+  expect(view.credentials.set).toHaveBeenCalledWith(keyRef, 'sk-test-key')
+})
+
+it('binds a hand-typed model even when discovery fails', async () => {
+  // A hidden or unreachable /models list must not block a model the user knows by name.
+  const view = fixture({ discoverOk: false, discoverMessage: 'CORS blocked', modelDraft: 'deepseek-chat' })
+  view.click()
+  await vi.waitFor(() => expect(view.bridge.dismissAccount).toHaveBeenCalledExactlyOnceWith('desktop'))
+  expect(view.discoverModels).not.toHaveBeenCalled()
+  expect(view.settings.mutate).toHaveBeenCalledWith(
+    MODELS_SETTINGS_NS,
+    [{ op: 'set', path: ['providers', 'acme-gateway'], value: expect.objectContaining({ models: [{ id: 'deepseek-chat' }] }) }],
+    4,
+  )
+})
+
+it('fetches models into the picker without saving, filling an empty field with the first', async () => {
+  const view = fixture({ discovered: ['qwen3.8-27b', 'other-model'], modelDraft: '' })
+  view.clickFetch()
+  await vi.waitFor(() => expect(view.discoverModels).toHaveBeenCalledOnce())
+  // Discovery populates the list, auto-fills the first model, and saves nothing yet.
   expect(view.settings.mutate).not.toHaveBeenCalled()
   expect(view.credentials.set).not.toHaveBeenCalled()
   expect(view.bridge.dismissAccount).not.toHaveBeenCalled()
+  expect(hooks.setters[8]).toHaveBeenCalledWith(['qwen3.8-27b', 'other-model'])
+  expect(hooks.setters[7]).toHaveBeenCalledWith('qwen3.8-27b')
+})
+
+it('does not overwrite a hand-typed model when fetching the picker', async () => {
+  const view = fixture({ discovered: ['qwen3.8-27b', 'other-model'], modelDraft: 'keep-me' })
+  view.clickFetch()
+  await vi.waitFor(() => expect(view.discoverModels).toHaveBeenCalledOnce())
+  expect(hooks.setters[8]).toHaveBeenCalledWith(['qwen3.8-27b', 'other-model'])
+  // The typed model is preserved, not replaced by the first discovered id.
+  expect(hooks.setters[7]).not.toHaveBeenCalledWith('qwen3.8-27b')
 })
 
 it('auto-selects the first discovered model only when the model field is left blank', async () => {
@@ -172,8 +212,16 @@ it('auto-selects the first discovered model only when the model field is left bl
   )
 })
 
+it('refuses to continue when the model field is blank and discovery fails', async () => {
+  const view = fixture({ discoverOk: false, discoverMessage: 'CORS blocked', modelDraft: '' })
+  view.click()
+  await vi.waitFor(() => expect(hooks.setters[1]).toHaveBeenCalledWith(expect.stringContaining('CORS blocked')))
+  expect(view.settings.mutate).not.toHaveBeenCalled()
+  expect(view.credentials.set).not.toHaveBeenCalled()
+})
+
 it('does not store the key or write the provider when discovery fails', async () => {
-  const view = fixture({ discoverOk: false, discoverMessage: 'CORS blocked' })
+  const view = fixture({ discoverOk: false, discoverMessage: 'CORS blocked', modelDraft: '' })
   view.click()
   await vi.waitFor(() => expect(hooks.setters[1]).toHaveBeenCalledWith(expect.stringContaining('CORS blocked')))
   expect(view.settings.mutate).not.toHaveBeenCalled()
@@ -181,12 +229,23 @@ it('does not store the key or write the provider when discovery fails', async ()
   expect(view.credentials.unset).not.toHaveBeenCalled()
 })
 
-it('refuses when the runtime has no model discovery seam', async () => {
-  const view = fixture({ noDiscovery: true })
+it('refuses a blank model when the runtime has no model discovery seam', async () => {
+  const view = fixture({ noDiscovery: true, modelDraft: '' })
   view.click()
-  await vi.waitFor(() => expect(hooks.setters[1]).toHaveBeenCalledWith(expect.stringContaining('模型发现')))
+  await vi.waitFor(() => expect(hooks.setters[1]).toHaveBeenCalledWith(expect.stringContaining('请填写模型名称')))
   expect(view.settings.mutate).not.toHaveBeenCalled()
   expect(view.credentials.set).not.toHaveBeenCalled()
+})
+
+it('binds a hand-typed model even when the runtime has no discovery seam', async () => {
+  const view = fixture({ noDiscovery: true, modelDraft: 'deepseek-chat' })
+  view.click()
+  await vi.waitFor(() => expect(view.bridge.dismissAccount).toHaveBeenCalledExactlyOnceWith('desktop'))
+  expect(view.settings.mutate).toHaveBeenCalledWith(
+    MODELS_SETTINGS_NS,
+    [{ op: 'set', path: ['providers', 'acme-gateway'], value: expect.objectContaining({ models: [{ id: 'deepseek-chat' }] }) }],
+    4,
+  )
 })
 
 it('rolls back the provider when the key cannot be stored', async () => {
@@ -215,7 +274,7 @@ it('does not proceed when describing the stored key fails', async () => {
 })
 
 it('enters only after a model is discovered, the provider is declared and the key stored', async () => {
-  const view = fixture()
+  const view = fixture({ modelDraft: '' })
   view.click()
   await vi.waitFor(() => expect(view.bridge.dismissAccount).toHaveBeenCalledExactlyOnceWith('desktop'))
   expect(view.discoverModels).toHaveBeenCalledOnce()

@@ -196,9 +196,10 @@ try {
   // The gate now binds a real custom provider instead of the official key route.
   await surface.getByPlaceholder('acme-gateway').fill('acme-gateway')
   await surface.getByPlaceholder('https://gateway.example/v1').fill(providerBase)
-  await surface.getByPlaceholder('deepseek-chat').fill('deepseek-chat')
   await surface.getByPlaceholder('输入 API 密钥').fill('sk-verification-key')
-  const target = surface.getByRole('button', { name: '获取模型并进入' })
+  // Exercise the manual-entry path: type a model by hand, then save (no discovery needed).
+  await surface.getByPlaceholder('deepseek-chat').fill('deepseek-chat')
+  const target = surface.getByRole('button', { name: '保存并进入' })
   await target.click()
   // The fixture fails the first account-commit on purpose: the gate must stay open and surface the error.
   await surface.getByRole('alert').filter({ hasText: 'account choice save failed' }).waitFor()
@@ -208,9 +209,13 @@ try {
   await surface.getByRole('heading', { name: '模型设置' }).waitFor()
   await surface.getByPlaceholder('acme-gateway').fill('acme-gateway')
   await surface.getByPlaceholder('https://gateway.example/v1').fill(providerBase)
-  await surface.getByPlaceholder('deepseek-chat').fill('deepseek-chat')
   await surface.getByPlaceholder('输入 API 密钥').fill('sk-verification-key')
-  await surface.getByRole('button', { name: '获取模型并进入' }).click()
+  // Second attempt also uses manual entry, and additionally exercises the "Fetch models"
+  // button: it must populate the dropdown without saving, then we pick a discovered model.
+  await surface.getByRole('button', { name: '获取模型' }).click()
+  await surface.getByRole('status').filter({ hasText: /个模型|model/ }).waitFor()
+  await surface.getByPlaceholder('deepseek-chat').fill('deepseek-chat')
+  await surface.getByRole('button', { name: '保存并进入' }).click()
   // Give the gate a bounded window to commit; on failure dump what the surface shows.
   await surface.waitFor({ state: 'hidden', timeout: 15_000 }).catch(async () => {
     const alertText = await surface.getByRole('alert').allInnerTexts().catch(() => [])
@@ -240,6 +245,6 @@ try {
 } finally {
   await browser?.close()
   await host.stop()
-  await new Promise(resolve => providerServer.close(resolve))
+  await new Promise(resolve => (providerServer ? providerServer.close(resolve) : resolve()))
   rmSync(home, { recursive: true, force: true })
 }

@@ -1,5 +1,6 @@
 /** Exercise the SystemYuan two-page setup and the mandatory model gate in a temporary home. */
 import assert from 'node:assert/strict'
+import { createServer } from 'node:http'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
@@ -37,6 +38,7 @@ const host = new DesktopHostProcess(process.execPath, root, profiles.directory('
 const screenshots = join(root, '.desktop-next/verification')
 mkdirSync(screenshots, { recursive: true })
 let browser, page
+let providerServer
 let accountPending = false, rejectDismiss = true, rejectRead = true
 const standaloneCommands = [], errors = []
 const selection = { mode: 'compatibility', macosMaterial: 'off', windowsMaterial: 'off', openBrowser: false,
@@ -52,12 +54,27 @@ try {
   await context.grantPermissions(['local-network-access'], { origin })
   await context.addCookies([{ url: origin, name: cookie.slice(0, separator), value: cookie.slice(separator + 1) }])
   await context.route(origin + '/', route => route.fulfill({ contentType: 'text/html', body: document }))
-  // The model gate probes a custom provider's endpoint; keep verification deterministic
-  // offline by answering any chat-completions POST with a minimal completion.
-  await context.route(/\/chat\/completions$/u, async route => {
-    await route.fulfill({ status: 200, contentType: 'application/json',
-      body: JSON.stringify({ choices: [{ message: { role: 'assistant', content: 'ok' } }] }) })
+  // The model gate runs discovery in the Host process (not the browser), so a Playwright route
+  // cannot intercept it. Stand up a real loopback provider that answers /models and
+  // /chat/completions, and point the form at it below.
+  providerServer = createServer((req, res) => {
+    res.setHeader('content-type', 'application/json')
+    if ((req.method === 'GET') && /\/models(\?.*)?$/u.test(req.url ?? '')) {
+      res.end(JSON.stringify({ object: 'list', data: [{ id: 'deepseek-chat', object: 'model' }, { id: 'deepseek-reasoner', object: 'model' }] }))
+      return
+    }
+    if ((req.method === 'POST') && /\/chat\/completions$/u.test(req.url ?? '')) {
+      res.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: 'ok' } }] }))
+      return
+    }
+    res.statusCode = 404
+    res.end(JSON.stringify({ error: { message: 'not found' } }))
   })
+  const providerPort = await new Promise((resolve, reject) => {
+    providerServer.once('error', reject)
+    providerServer.listen(0, '127.0.0.1', () => resolve(providerServer.address().port))
+  })
+  const providerBase = `http://127.0.0.1:${providerPort}/v1`
   await context.exposeFunction('__boot', async () => ({ injections: await host.collectInjections(), streamBaseUrl: origin }))
   await context.exposeFunction('__bootFailed', message => { errors.push(message) })
   await context.exposeFunction('__readSetup', () => {
@@ -178,10 +195,11 @@ try {
   await captureAccount('onboarding-official-model-gate.png')
   // The gate now binds a real custom provider instead of the official key route.
   await surface.getByPlaceholder('acme-gateway').fill('acme-gateway')
-  await surface.getByPlaceholder('https://gateway.example/v1').fill('https://gateway.example/v1')
-  await surface.getByPlaceholder('deepseek-chat').fill('deepseek-chat')
+  await surface.getByPlaceholder('https://gateway.example/v1').fill(providerBase)
   await surface.getByPlaceholder('输入 API 密钥').fill('sk-verification-key')
-  const target = surface.getByRole('button', { name: '验证并进入' })
+  // Exercise the manual-entry path: type a model by hand, then save (no discovery needed).
+  await surface.getByPlaceholder('deepseek-chat').fill('deepseek-chat')
+  const target = surface.getByRole('button', { name: '保存并进入' })
   await target.click()
   // The fixture fails the first account-commit on purpose: the gate must stay open and surface the error.
   await surface.getByRole('alert').filter({ hasText: 'account choice save failed' }).waitFor()
@@ -190,10 +208,14 @@ try {
   await surface.getByRole('button', { name: /^(重试|Retry)$/ }).first().click()
   await surface.getByRole('heading', { name: '模型设置' }).waitFor()
   await surface.getByPlaceholder('acme-gateway').fill('acme-gateway')
-  await surface.getByPlaceholder('https://gateway.example/v1').fill('https://gateway.example/v1')
-  await surface.getByPlaceholder('deepseek-chat').fill('deepseek-chat')
+  await surface.getByPlaceholder('https://gateway.example/v1').fill(providerBase)
   await surface.getByPlaceholder('输入 API 密钥').fill('sk-verification-key')
-  await surface.getByRole('button', { name: '验证并进入' }).click()
+  // Second attempt also uses manual entry, and additionally exercises the "Fetch models"
+  // button: it must populate the dropdown without saving, then we pick a discovered model.
+  await surface.getByRole('button', { name: '获取模型' }).click()
+  await surface.getByRole('status').filter({ hasText: /个模型|model/ }).waitFor()
+  await surface.getByPlaceholder('deepseek-chat').fill('deepseek-chat')
+  await surface.getByRole('button', { name: '保存并进入' }).click()
   // Give the gate a bounded window to commit; on failure dump what the surface shows.
   await surface.waitFor({ state: 'hidden', timeout: 15_000 }).catch(async () => {
     const alertText = await surface.getByRole('alert').allInnerTexts().catch(() => [])
@@ -223,5 +245,6 @@ try {
 } finally {
   await browser?.close()
   await host.stop()
+  await new Promise(resolve => (providerServer ? providerServer.close(resolve) : resolve()))
   rmSync(home, { recursive: true, force: true })
 }
