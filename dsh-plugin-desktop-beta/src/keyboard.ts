@@ -128,7 +128,17 @@ export function installDesktopShortcuts(
     const beforeInput = (event: Electron.Event, input: Input): void => {
       const overlay = overlayInput(window)
       if (overlay.revision !== overlayRevision) { resetInput(); overlayRevision = overlay.revision }
-      if (overlay.blocked) { event.preventDefault(); return }
+      // A blocked overlay suppresses desktop shortcuts, not text entry: the onboarding
+      // model-setup surface renders real inputs on top of an inert shell, so only chord
+      // keys (Control/Meta) are swallowed here. Plain characters, Backspace, Tab, arrows
+      // and other edit keys must reach whatever input currently holds focus.
+      if (overlay.blocked) {
+        if (input.control || input.meta) { event.preventDefault(); return }
+        // Keep menu accelerators suppressed while the overlay owns the window, but let the
+        // keystroke reach the focused input. Edit keys never match a menu accelerator.
+        contents.setIgnoreMenuShortcuts(true)
+        return
+      }
       if (event.defaultPrevented) { resetInput(); return }
       if (editingInput === contents) {
         held.clear()
