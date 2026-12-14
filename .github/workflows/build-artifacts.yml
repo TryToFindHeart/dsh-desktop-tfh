@@ -1,0 +1,255 @@
+name: Build artifacts
+
+# A standalone packaging pipeline whose only job is to produce downloadable
+# installers. It does not run unit tests, typechecking, or smoke suites — those
+# live in ci.yml. Trigger it by hand (Run workflow) or by tagging a release, and
+# it always uploads the built installers as artifacts.
+on:
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Desktop channel to package
+        type: choice
+        default: beta
+        options:
+          - beta
+          - next
+      arch:
+        description: Target CPU architecture
+        type: choice
+        default: x64
+        options:
+          - x64
+          - arm64
+      portable:
+        description: Also build the portable zip (extra time)
+        type: boolean
+        default: true
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  # Keep manual runs and tag builds from cancelling each other, and never
+  # share a group with ci.yml.
+  group: build-artifacts-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: false
+
+env:
+  DSH_TELEMETRY_DISABLED: '1'
+  # Normal compression for releasable installers (automatic ci.yml runs use 'store').
+  DSH_WINDOWS_PACKAGE_COMPRESSION: normal
+  PACKAGING_CACHE_INPUTS: >-
+    const m = require('./' + (process.env.DSH_WINDOWS_WORKSPACE ?? 'dsh-plugin-desktop-beta') + '/package.json');
+    [m.version, 'electron' + m.devDependencies.electron, 'builder' + m.devDependencies['electron-builder'], 'pnpm' + m.dependencies.pnpm].join('-')
+
+jobs:
+  package-windows:
+    # Tag builds have empty inputs and default to x64 on windows-latest.
+    runs-on: ${{ inputs.arch == 'arm64' && 'windows-11-arm' || 'windows-latest' }}
+    timeout-minutes: 60
+    env:
+      # Tag builds default to the beta channel and x64.
+      DSH_ARTIFACT_CHANNEL: ${{ github.event_name == 'workflow_dispatch' && inputs.channel || 'beta' }}
+      DSH_ARTIFACT_ARCH: ${{ github.event_name == 'workflow_dispatch' && inputs.arch || 'x64' }}
+      DSH_ARTIFACT_PORTABLE: ${{ github.event_name == 'workflow_dispatch' && inputs.portable || true }}
+      DSH_WINDOWS_WORKSPACE: ${{ (github.event_name == 'workflow_dispatch' && inputs.channel || 'beta') == 'next' && 'dsh-desktop-next' || 'dsh-plugin-desktop-beta' }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24.22.3
+          architecture: ${{ env.DSH_ARTIFACT_ARCH }}
+      - run: corepack enable
+
+      # The portable-shell upstream scripts must resolve the pinned submodule's own pnpm release on Windows.
+      - name: Resolve the upstream toolchain
+        run: yarn upstream:version
+
+      - name: Resolve Yarn cache folder
+        id: yarn-cache-dir
+        run: echo "dir=$(yarn config get cacheFolder)" >> "$env:GITHUB_OUTPUT"
+      - name: Restore Yarn cache
+        id: yarn-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ steps.yarn-cache-dir.outputs.dir }}
+          key: yarn-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('yarn.lock', '.yarnrc.yml') }}
+          restore-keys: |
+            yarn-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Install the packaging workspaces
+        run: yarn workspaces focus ${{ env.DSH_WINDOWS_WORKSPACE }} dsh-plugin-desktop dsh-community-market
+
+      - name: Resolve packaging cache inputs
+        id: packaging-inputs
+        run: |
+          $versions = node -p $env:PACKAGING_CACHE_INPUTS
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          "versions=$versions" >> $env:GITHUB_OUTPUT
+      - name: Restore primary runtime and Electron Builder downloads
+        id: packaging-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ${{ env.DSH_WINDOWS_WORKSPACE }}/.desktop-build/downloads
+            ${{ env.DSH_WINDOWS_WORKSPACE }}/.desktop-build/runtime
+            ~/AppData/Local/electron/Cache
+            ~/AppData/Local/electron-builder/Cache
+          key: packaging-downloads-${{ runner.os }}-${{ runner.arch }}-${{ env.DSH_WINDOWS_WORKSPACE }}-${{ steps.packaging-inputs.outputs.versions }}
+          restore-keys: |
+            packaging-downloads-${{ runner.os }}-${{ runner.arch }}-${{ env.DSH_WINDOWS_WORKSPACE }}-
+
+      - name: Save Yarn cache
+        if: steps.yarn-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ steps.yarn-cache-dir.outputs.dir }}
+          key: ${{ steps.yarn-cache.outputs.cache-primary-key }}
+
+      - name: Build Windows installer
+        run: yarn workspace ${{ env.DSH_WINDOWS_WORKSPACE }} dist:win
+
+      - name: Build Windows portable archive
+        if: env.DSH_ARTIFACT_PORTABLE == 'true'
+        env:
+          DSH_WINDOWS_REUSE_UNPACKED: '1'
+        run: yarn workspace ${{ env.DSH_WINDOWS_WORKSPACE }} dist:win-portable
+
+      - name: Save primary runtime and Electron Builder downloads
+        if: steps.packaging-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            ${{ env.DSH_WINDOWS_WORKSPACE }}/.desktop-build/downloads
+            ${{ env.DSH_WINDOWS_WORKSPACE }}/.desktop-build/runtime
+            ~/AppData/Local/electron/Cache
+            ~/AppData/Local/electron-builder/Cache
+          key: ${{ steps.packaging-cache.outputs.cache-primary-key }}
+
+      - name: Write release artifact checksums
+        run: |
+          $dist = '${{ env.DSH_WINDOWS_WORKSPACE }}/dist'
+          $arch = '${{ env.DSH_ARTIFACT_ARCH }}'
+          $artifacts = Get-ChildItem -LiteralPath $dist -File | Where-Object { $_.Name -like "*-$arch-Setup.exe" -or $_.Name -like "*-$arch-Portable.zip" }
+          if ($artifacts.Count -lt 1) { throw "Expected at least the installer for $arch" }
+          $checksums = $artifacts | ForEach-Object { '{0}  {1}' -f (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name }
+          [IO.File]::WriteAllText("$dist/SHA256SUMS-$arch.txt", ($checksums -join "`n") + "`n", [Text.UTF8Encoding]::new($false))
+
+      - name: Upload Windows installers
+        uses: actions/upload-artifact@v6
+        with:
+          name: windows-${{ env.DSH_ARTIFACT_CHANNEL }}-${{ env.DSH_ARTIFACT_ARCH }}
+          path: |
+            ${{ env.DSH_WINDOWS_WORKSPACE }}/dist/*-${{ env.DSH_ARTIFACT_ARCH }}-Setup.exe
+            ${{ env.DSH_WINDOWS_WORKSPACE }}/dist/*-${{ env.DSH_ARTIFACT_ARCH }}-Portable.zip
+            ${{ env.DSH_WINDOWS_WORKSPACE }}/dist/SHA256SUMS-${{ env.DSH_ARTIFACT_ARCH }}.txt
+          if-no-files-found: warn
+          retention-days: 30
+
+  # Linux packaging is native per architecture (the prepared interpreter payload and
+  # archive audit follow the build host CPU) and only ships the Beta channel.
+  package-linux:
+    runs-on: ${{ inputs.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-latest' }}
+    timeout-minutes: 60
+    env:
+      DSH_ARTIFACT_ARCH: ${{ github.event_name == 'workflow_dispatch' && inputs.arch || 'x64' }}
+      DSH_LINUX_PACKAGE_COMPRESSION: normal
+      DSH_LINUX_PACKAGE_TARGETS: AppImage,deb
+      DSH_WINDOWS_WORKSPACE: dsh-plugin-desktop-beta
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          submodules: recursive
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24.22.3
+      - run: corepack enable
+
+      - name: Resolve the upstream toolchain
+        run: yarn upstream:version
+
+      - name: Resolve Yarn cache folder
+        id: yarn-cache-dir
+        run: echo "dir=$(yarn config get cacheFolder)" >> "$GITHUB_OUTPUT"
+      - name: Restore Yarn cache
+        id: yarn-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ steps.yarn-cache-dir.outputs.dir }}
+          key: yarn-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('yarn.lock', '.yarnrc.yml') }}
+          restore-keys: |
+            yarn-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Install the packaging workspaces
+        run: yarn workspaces focus dsh-plugin-desktop-beta dsh-plugin-desktop dsh-community-market
+
+      - name: Resolve packaging cache inputs
+        id: packaging-inputs
+        run: |
+          versions=$(node -p "$PACKAGING_CACHE_INPUTS")
+          echo "versions=$versions" >> "$GITHUB_OUTPUT"
+      - name: Restore primary runtime and Electron Builder downloads
+        id: packaging-cache
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            dsh-plugin-desktop-beta/.desktop-build/downloads
+            dsh-plugin-desktop-beta/.desktop-build/runtime
+            ~/.cache/electron
+            ~/.cache/electron-builder
+          key: packaging-downloads-${{ runner.os }}-${{ runner.arch }}-dsh-plugin-desktop-beta-${{ steps.packaging-inputs.outputs.versions }}
+          restore-keys: |
+            packaging-downloads-${{ runner.os }}-${{ runner.arch }}-dsh-plugin-desktop-beta-
+
+      - name: Save Yarn cache
+        if: steps.yarn-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ${{ steps.yarn-cache-dir.outputs.dir }}
+          key: ${{ steps.yarn-cache.outputs.cache-primary-key }}
+
+      - run: yarn workspace dsh-plugin-desktop-beta check:linux-package:platform
+
+      - name: Build Linux artifacts
+        env:
+          DSH_PACKAGE_CHECK_ALREADY_RAN: '1'
+          DSH_DESKTOP_PACKAGING_RUN_DIR: ${{ runner.temp }}
+        run: yarn workspace dsh-plugin-desktop-beta dist:linux
+
+      - name: Save primary runtime and Electron Builder downloads
+        if: steps.packaging-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: |
+            dsh-plugin-desktop-beta/.desktop-build/downloads
+            dsh-plugin-desktop-beta/.desktop-build/runtime
+            ~/.cache/electron
+            ~/.cache/electron-builder
+          key: ${{ steps.packaging-cache.outputs.cache-primary-key }}
+
+      - name: Write release artifact checksums
+        run: |
+          set -euo pipefail
+          cd dsh-plugin-desktop-beta/dist
+          artifacts=$(ls -1 ./*.AppImage ./*.deb 2>/dev/null || true)
+          if [ -z "$artifacts" ]; then echo "No Linux artifacts found" >&2; exit 1; fi
+          sha256sum $artifacts > "SHA256SUMS-linux-${{ env.DSH_ARTIFACT_ARCH }}.txt"
+
+      - name: Upload Linux installers
+        uses: actions/upload-artifact@v6
+        with:
+          name: linux-${{ env.DSH_ARTIFACT_ARCH }}
+          path: |
+            dsh-plugin-desktop-beta/dist/*.AppImage
+            dsh-plugin-desktop-beta/dist/*.deb
+            dsh-plugin-desktop-beta/dist/SHA256SUMS-linux-${{ env.DSH_ARTIFACT_ARCH }}.txt
+          if-no-files-found: error
+          retention-days: 30
