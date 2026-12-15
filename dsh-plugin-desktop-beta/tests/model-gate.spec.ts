@@ -380,5 +380,3 @@ it('does not probe when the form is incomplete', async () => {
   expect(view.probeFetch).not.toHaveBeenCalled()
   expect(view.discoverModels).not.toHaveBeenCalled()
 })
-
-
