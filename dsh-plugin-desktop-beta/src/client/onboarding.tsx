@@ -11,8 +11,35 @@ import type { PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
 import type {} from '@deepseek-ai/dsh-client-ui-settings-account/client'
 import { Button, Toast } from '@deepseek-ai/dsh-client-ui-primitives'
 import { MODELS_SETTINGS_NS, credentialRef, deriveKeyRef, remoteFailure, readDiscoveredModels, type ModelRemote, type CredentialDescription } from './model-gate.ts'
+import { MODEL_PROBE_ROUTE, type ModelProbeReply } from '../model-probe.ts'
 import type { DesktopOnboardingBridge, DesktopOnboardingSnapshot } from '../../../dsh-plugin-desktop/src/setup-onboarding-bridge.ts'
 import { ONBOARDING_STYLE_ATTRIBUTE } from './onboarding-style-scope.ts'
+
+/**
+ * Ask the Host to make one real chat-completions request against the typed
+ * endpoint and report whether it answered.
+ * @param request - the typed base URL, API key and model.
+ * @returns the Host reply, or the reason the probe route itself could not answer.
+ */
+async function requestModelProbe(request: { baseURL: string; apiKey: string; model: string }): Promise<ModelProbeReply> {
+  try {
+    const response = await fetch(MODEL_PROBE_ROUTE, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(request),
+    })
+    if (!response.ok) {
+      const detail = await response.json().catch(() => undefined) as { error?: unknown } | undefined
+      const message = typeof detail?.error === 'string' && detail.error ? detail.error : `探活请求失败（HTTP ${String(response.status)}）`
+      return { ok: false, error: message }
+    }
+    const payload = await response.json() as { ok?: unknown; error?: unknown } | null
+    if (payload?.ok === true) return { ok: true }
+    return { ok: false, error: typeof payload?.error === 'string' && payload.error ? payload.error : '探活失败' }
+  } catch (cause) {
+    return { ok: false, error: cause instanceof Error ? cause.message : String(cause) }
+  }
+}
 
 /** The main window's part of the onboarding bridge. It never submits setup choices. */
 type AccountContinuationBridge = Omit<DesktopOnboardingBridge, 'finish'>
@@ -121,14 +148,16 @@ function DesktopOnboarding({ bridge, zh, ctx, renderSurface, renderLoading, rend
   }
 
   /**
-   * Lightweight reachability probe for a hand-typed model, run on blur.
+   * Real chat probe for a hand-typed model, run on blur.
    *
    * A hand-typed model name is honoured as-is when binding (the user's choice wins),
-   * but we still owe the user an honest signal that the endpoint + key actually work
-   * before they hit Save — otherwise a typo'd base URL or key sails through and only
-   * fails at the first chat. This asks the Host to discover the endpoint's models:
-   * an answer proves the endpoint and key are reachable (green pass); a refusal
-   * surfaces as a red hint. It never blocks saving — the user may knowingly continue.
+   * but a reachability answer is only an honest signal when it proves the endpoint
+   * will actually serve a reply for THIS model. Asking the Host to discover the
+   * endpoint's model list is not that signal: a gateway can list many models and
+   * still answer 404 for the one the user typed (or for a typo'd name). The Host
+   * therefore makes one tiny chat-completions request and a pass is reported only
+   * when that request succeeds. A failure is a red hint; it never blocks saving —
+   * the user may knowingly continue.
    */
   async function probeModel() {
     if (busy || probeStatus === 'checking') return
@@ -137,27 +166,15 @@ function DesktopOnboarding({ bridge, zh, ctx, renderSurface, renderLoading, rend
     const wanted = modelDraft.trim()
     if (!baseURL || !key || !wanted) { setProbeStatus('idle'); setProbeMessage(''); return }
     if (!/^https?:\/\//u.test(baseURL)) { setProbeStatus('fail'); setProbeMessage(zh ? 'API 地址必须以 http:// 或 https:// 开头' : 'The API base URL must start with http:// or https://'); return }
-    const remote = (ctx as unknown as { remote: ModelRemote }).remote
-    if (!remote.llm?.discoverModels) { setProbeStatus('idle'); setProbeMessage(''); return }
     setProbeStatus('checking'); setProbeMessage('')
-    try {
-      const discovery = await remote.llm.discoverModels(MODELS_SETTINGS_NS, { baseURL, api: 'openai-completions', apiKey: key })
-      const { models, failure } = readDiscoveredModels(discovery)
-      if (failure || !models) {
-        setProbeStatus('fail')
-        setProbeMessage(failure ?? (zh ? '端点探测失败' : 'Endpoint probe failed'))
-        return
-      }
-      setAvailableModels(models.map(model => model.id))
-      const known = models.some(model => model.id === wanted)
+    const reply = await requestModelProbe({ baseURL, apiKey: key, model: wanted })
+    if (reply.ok) {
       setProbeStatus('ok')
-      setProbeMessage(known
-        ? (zh ? '已通过：端点可用，且列出了该模型' : 'Passed: endpoint reachable and lists this model')
-        : (zh ? '端点可用，但未列出该模型（仍可手动保存）' : 'Endpoint reachable, but does not list this model (you can still save)'))
-    } catch (cause) {
-      setProbeStatus('fail')
-      setProbeMessage(cause instanceof Error ? cause.message : String(cause))
+      setProbeMessage(zh ? '已通过：该模型实际回复了一次' : 'Passed: the model answered a chat request')
+      return
     }
+    setProbeStatus('fail')
+    setProbeMessage(reply.error || (zh ? '端点探测失败' : 'Endpoint probe failed'))
   }
 
   /**
@@ -262,6 +279,15 @@ function DesktopOnboarding({ bridge, zh, ctx, renderSurface, renderLoading, rend
         throw new Error(zh ? '密钥未能写入凭据存储，请重试。' : 'The key was not stored. Please retry.')
       }
 
+      // 5) Prove the route actually serves a chat reply for THIS model before entering.
+      //    Discovery only list the endpoint's models, so it cannot prove the one the user
+      //    typed answers. A failed probe leaves the user on the gate with the reason.
+      setVerification(zh ? '正在验证模型能否正常对话…' : 'Verifying that the model answers a chat request…')
+      const probe = await requestModelProbe({ baseURL, apiKey: key, model: chosenModel.id })
+      if (!probe.ok) {
+        throw new Error(zh ? `模型验证未通过：${probe.error}` : `Model verification failed: ${probe.error}`)
+      }
+
       setVerification(zh ? `供应商「${profile.displayName}」已就绪，正在进入…` : `Provider “${profile.displayName}” is ready. Opening…`)
       await bridge.dismissAccount(snapshot.profile)
       const next = snapshot.restartPending ? pendingSnapshot(await bridge.read()) : null
@@ -349,7 +375,7 @@ function DesktopOnboarding({ bridge, zh, ctx, renderSurface, renderLoading, rend
               {zh ? '获取模型' : 'Fetch models'}
             </Button>
           </span>
-          {probeStatus === 'checking' && <span role="status" style={{ fontSize: 12, opacity: 0.8 }}>{zh ? '● 正在探测端点…' : '● Probing endpoint…'}</span>}
+          {probeStatus === 'checking' && <span role="status" style={{ fontSize: 12, opacity: 0.8 }}>{zh ? '● 正在验证模型能否对话…' : '● Verifying that the model answers…'}</span>}
           {probeStatus === 'ok' && <span role="status" style={{ fontSize: 12, color: 'var(--dsh-success, #16a34a)' }}>● {probeMessage}</span>}
           {probeStatus === 'fail' && <span role="alert" style={{ fontSize: 12, color: 'var(--dsh-error, #dc2626)' }}>● {probeMessage}</span>}
         </label>

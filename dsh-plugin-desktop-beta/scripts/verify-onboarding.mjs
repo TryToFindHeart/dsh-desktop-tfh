@@ -199,10 +199,10 @@ try {
   await surface.getByPlaceholder('输入 API 密钥').fill('sk-verification-key')
   // Exercise the manual-entry path: type a model by hand, then save (no discovery needed).
   await surface.getByPlaceholder('deepseek-chat').fill('deepseek-chat')
-  // Blur the model field so the on-blur reachability probe settles before we click Save,
+  // Blur the model field so the on-blur chat probe settles before we click Save,
   // mirroring a real user who looks at the pass/fail dot and then commits.
   await surface.getByPlaceholder('deepseek-chat').blur()
-  await surface.getByRole('status').filter({ hasText: /已通过|通过|reachable|lists this model/ }).waitFor().catch(() => {})
+  await surface.getByRole('status').filter({ hasText: /已通过：该模型实际回复了一次|Passed: the model answered/ }).waitFor()
   const target = surface.getByRole('button', { name: '保存并进入' })
   await target.click()
   // The fixture fails the first account-commit on purpose: the gate must stay open and surface the error.

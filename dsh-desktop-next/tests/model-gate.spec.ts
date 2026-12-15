@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { MODEL_CREDENTIAL, MODEL_VERIFY_ENDPOINT, MODELS_SETTINGS_NS, deriveKeyRef, verifyEndpointFor, remoteFailure, readDiscoveredModels } from '../src/client/model-gate.ts'
+import { MODEL_CREDENTIAL, MODEL_VERIFY_ENDPOINT, MODELS_SETTINGS_NS, deriveKeyRef, remoteFailure, readDiscoveredModels } from '../src/client/model-gate.ts'
+import { MODEL_PROBE_ROUTE, probeEndpointFor } from '../src/model-probe.ts'
 import { registerDesktopOnboarding } from '../src/client/onboarding.tsx'
 
 const hooks = vi.hoisted(() => ({ values: [] as unknown[], setters: [] as ReturnType<typeof vi.fn>[], effects: [] as (() => unknown)[], layoutEffects: [] as (() => unknown)[] }))
@@ -64,6 +65,8 @@ function fixture(options: {
   noDiscovery?: boolean
   failDismiss?: boolean
   modelDraft?: string
+  probeOk?: boolean
+  probeMessage?: string
 } = {}) {
   const {
     storedProviders,
@@ -78,6 +81,8 @@ function fixture(options: {
     noDiscovery = false,
     failDismiss = false,
     modelDraft = 'deepseek-chat',
+    probeOk = true,
+    probeMessage = 'model not found',
   } = options
   const snapshot = { profile: 'desktop', required: false, accountPending: true, edition: 'next', restartPending: false, input: { platform: 'darwin' } }
   // useState order in DesktopOnboarding: snapshot, error, revision, busy, routeDraft,
@@ -108,6 +113,10 @@ function fixture(options: {
     applyPending: vi.fn(async () => {}),
   }
   vi.stubGlobal('window', { dshDesktopSetup: bridge })
+  const probeFetch = vi.fn(async () => probeOk
+    ? new Response(JSON.stringify({ ok: true }), { status: 200 })
+    : new Response(JSON.stringify({ ok: false, error: probeMessage }), { status: 200 }))
+  vi.stubGlobal('fetch', probeFetch)
   let Component: (props: any) => any = () => null
   const ctx = {
     remote: { credentials, settings, ...(noDiscovery ? {} : { llm: { discoverModels } }) },
@@ -127,15 +136,15 @@ function fixture(options: {
   const modelInput = inputByPlaceholder(tree, 'deepseek-chat')
   if (!submit) throw new Error('primary (submit) button not found')
   if (!fetch) throw new Error('outline (fetch models) button not found')
-  return { credentials, settings, discoverModels, bridge, click: () => submit.props.onClick(), clickFetch: () => fetch.props.onClick(), blurModel: () => modelInput?.props.onBlur?.() }
+  return { credentials, settings, discoverModels, probeFetch, bridge, click: () => submit.props.onClick(), clickFetch: () => fetch.props.onClick(), blurModel: () => modelInput?.props.onBlur?.() }
 }
 
 it('names the credential reference and verification endpoint shared by the gate and the script', () => {
   expect(MODEL_CREDENTIAL).toBe('OFFICIAL_KEY')
   expect(MODEL_VERIFY_ENDPOINT).toBe('https://api.deepseek.com/chat/completions')
   expect(deriveKeyRef('acme-gateway')).toBe('ACME_GATEWAY_API_KEY')
-  expect(verifyEndpointFor('https://gateway.example/v1')).toBe('https://gateway.example/v1/chat/completions')
-  expect(verifyEndpointFor('https://gateway.example/v1/')).toBe('https://gateway.example/v1/chat/completions')
+  expect(probeEndpointFor('https://gateway.example/v1')).toBe('https://gateway.example/v1/chat/completions')
+  expect(probeEndpointFor('https://gateway.example/v1/')).toBe('https://gateway.example/v1/chat/completions')
 })
 
 it('extracts an error message only from a failed Remote result', () => {
@@ -324,36 +333,52 @@ it('keeps a stored key even if dismissing the account fails', async () => {
   expect(view.credentials.set).toHaveBeenCalledOnce()
 })
 
-it('probes the endpoint on blur and reports a green pass when it lists the typed model', async () => {
+it('probes the endpoint on blur with a real chat request and reports a green pass only when the model answers', async () => {
   const view = fixture({ discovered: ['deepseek-chat', 'other'], modelDraft: 'deepseek-chat' })
   view.blurModel()
-  await vi.waitFor(() => expect(view.discoverModels).toHaveBeenCalledOnce())
-  expect(view.discoverModels).toHaveBeenCalledWith(MODELS_SETTINGS_NS, expect.objectContaining({ baseURL: 'https://gateway.example/v1', apiKey: 'sk-test-key' }))
+  await vi.waitFor(() => expect(hooks.setters[9]).toHaveBeenCalledWith('ok'))
+  expect(view.probeFetch).toHaveBeenCalledOnce()
+
+  expect(view.probeFetch).toHaveBeenCalledWith(MODEL_PROBE_ROUTE, expect.objectContaining({
+    method: 'POST',
+    body: JSON.stringify({ baseURL: 'https://gateway.example/v1', apiKey: 'sk-test-key', model: 'deepseek-chat' }),
+  }))
+  // A listing alone no longer decides: the listing channel is not even consulted by the blur probe.
+  expect(view.discoverModels).not.toHaveBeenCalled()
   // probeStatus setter is index 9; it must flip to 'ok' and never save anything.
-  expect(hooks.setters[8]).toHaveBeenCalledWith(['deepseek-chat', 'other'])
-  expect(hooks.setters[9]).toHaveBeenCalledWith('ok')
+  expect(hooks.setters[9]).toHaveBeenCalledWith('checking')
   expect(view.settings.mutate).not.toHaveBeenCalled()
   expect(view.credentials.set).not.toHaveBeenCalled()
 })
 
-it('probes on blur and reports a red failure when the endpoint refuses, without blocking save', async () => {
-  const view = fixture({ discoverOk: false, discoverMessage: 'connection refused', modelDraft: 'deepseek-chat' })
+it('probes on blur and reports a red failure when the chat request is refused', async () => {
+  const view = fixture({ probeOk: false, probeMessage: 'The model `qwen` does not exist', modelDraft: 'deepseek-chat' })
   view.blurModel()
   await vi.waitFor(() => expect(hooks.setters[9]).toHaveBeenCalledWith('fail'))
+  expect(hooks.setters[10]).toHaveBeenCalledWith(expect.stringContaining('does not exist'))
   expect(view.settings.mutate).not.toHaveBeenCalled()
-  // Blur alone never persists; saving still succeeds with the hand-typed model afterwards.
+})
+
+it('refuses to enter when the saving-time chat probe does not pass', async () => {
+  const view = fixture({ probeOk: false, probeMessage: 'The model `qwen` does not exist', modelDraft: 'deepseek-chat' })
+  view.click()
+  await vi.waitFor(() => expect(hooks.setters[1]).toHaveBeenCalledWith(expect.stringContaining('模型验证未通过')))
+  expect(view.bridge.dismissAccount).not.toHaveBeenCalled()
+})
+
+it('enters only after the saving-time chat probe passes', async () => {
+  const view = fixture({ modelDraft: 'deepseek-chat' })
   view.click()
   await vi.waitFor(() => expect(view.bridge.dismissAccount).toHaveBeenCalledExactlyOnceWith('desktop'))
-  expect(view.settings.mutate).toHaveBeenCalledWith(
-    MODELS_SETTINGS_NS,
-    [{ op: 'set', path: ['providers', 'acme-gateway'], value: expect.objectContaining({ models: [{ id: 'deepseek-chat' }] }) }],
-    4,
-  )
+  expect(view.probeFetch).toHaveBeenCalledOnce()
 })
 
 it('does not probe when the form is incomplete', async () => {
   const view = fixture({ modelDraft: '' })
   view.blurModel()
   // No model typed -> no probe, status stays idle.
+  expect(view.probeFetch).not.toHaveBeenCalled()
   expect(view.discoverModels).not.toHaveBeenCalled()
 })
+
+

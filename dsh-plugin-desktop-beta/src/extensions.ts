@@ -2,6 +2,7 @@
 import { installComputerUseCommand } from './host/computer-use-command.ts'
 import { installImCommandFallback } from './host/im-command-fallback.ts'
 import { installLaunchPresets } from './host/launch-presets.ts'
+import { installModelProbe } from './host/model-probe.ts'
 import { hostLog, installHostLogging } from './host/logging.ts'
 import { installServiceSettings } from './host/service-settings.ts'
 import { TokensAnywhereShell, installTokensAnywhereUninstallCleanup } from './host/tokens-anywhere-shell.ts'
@@ -56,6 +57,7 @@ export function apply(ctx: Context): void {
   installComputerUseCommand(ctx, profile.dir)
   installImCommandFallback(ctx)
   installServiceSettings(ctx)
+  installModelProbe(ctx)
   if (OAR_LAUNCH_PRESETS !== undefined) installLaunchPresets(ctx, OAR_LAUNCH_PRESETS)
   if (process.send) ctx.provide('desktopActions', {
     ...(process.platform === 'darwin' || process.platform === 'win32' ? { openTerminal: () => {

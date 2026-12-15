@@ -58,16 +58,6 @@ export function deriveKeyRef(route: string): string {
 }
 
 /**
- * Build the chat-completions endpoint a custom provider route is probed at.
- * @param baseUrl - the provider's API base URL as the user typed it (may end in `/`).
- * @returns the full chat-completions URL to POST a one-message probe to.
- */
-export function verifyEndpointFor(baseUrl: string): string {
-  const trimmed = baseUrl.trim().replace(/\/+$/u, '')
-  return trimmed.endsWith('/chat/completions') ? trimmed : `${trimmed}/chat/completions`
-}
-
-/**
  * The slice of the credential service the model gate uses. The official
  * `CredentialsController` ships with the installed DSH runtime, so `set`, `describe`
  * and `unset` are its real methods; they are restated here only to keep the gate
