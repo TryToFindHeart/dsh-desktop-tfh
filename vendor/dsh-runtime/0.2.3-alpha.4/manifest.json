@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
   "repository": "https://github.com/TryToFindHeart/deepseek-harness.git",
-  "commit": "6c009b29ec461baa019ae02a44b9e65c874b4876",
+  "commit": "7c1b59a12f360a59110a0eff7417cac97cbac2f6",
   "version": "0.2.3-alpha.4",
   "buildProfile": "official",
   "packages": [
