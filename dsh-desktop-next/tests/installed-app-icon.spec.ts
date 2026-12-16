@@ -118,7 +118,7 @@ Type=Application
 Icon=dsh-desktop-next
 Icon[zh_CN]=dsh-desktop-next
 StartupWMClass=dsh-desktop-next
-Comment=Agentic coding desktop for the DeepSeek Harness (Next)
+Comment=Agentic coding desktop for the SystemYuan (Next)
 Categories=Development;
 
 [Desktop Action new-window]
@@ -150,7 +150,7 @@ Exec="/opt/SystemYuan/dsh-desktop-next" %U
 Terminal=false
 Type=Application
 StartupWMClass=dsh-desktop-next
-Comment=Agentic coding desktop for the DeepSeek Harness (Next)
+Comment=Agentic coding desktop for the SystemYuan (Next)
 Categories=Development;
 Icon=${classic}
 TryExec=/opt/SystemYuan/dsh-desktop-next

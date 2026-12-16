@@ -115,7 +115,7 @@ function BetaPluginsNotice({ t }: PropsLocale<'desktop-next'> & PropsRuntime<'pl
   return <p className="dshNextBetaPluginsNotice" data-next-beta-plugins-notice>
     {t('language') === 'zh'
       ? '这些插件由官方提供，请按需下载、配置和开启，目前可能还不完善'
-      : 'These plugins come from the official DeepSeek Harness releases. Download, configure and enable them as you need them; they may still be incomplete.'}
+      : 'These plugins come from the official SystemYuan releases. Download, configure and enable them as you need them; they may still be incomplete.'}
   </p>
 }
 

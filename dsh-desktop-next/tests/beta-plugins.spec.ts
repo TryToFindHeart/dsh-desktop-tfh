@@ -178,7 +178,7 @@ it('says on the Beta plugins page that the official plugins are optional and may
   // A Chinese notice of one sentence ends without 。, as the official pages write them.
   expect(zh.props.children).toBe('这些插件由官方提供，请按需下载、配置和开启，目前可能还不完善')
   const en = Notice({ t: (key: string) => key === 'language' ? 'en' : key, group: BETA_PLUGINS_GROUP, bundles: BETA_PLUGIN_BUNDLES })
-  expect(en.props.children).toBe('These plugins come from the official DeepSeek Harness releases. Download, configure and enable them as you need them; they may still be incomplete.')
+  expect(en.props.children).toBe('These plugins come from the official SystemYuan releases. Download, configure and enable them as you need them; they may still be incomplete.')
 })
 
 it('leaves the official IM bundle detail slot to the official IM connector UI', () => {

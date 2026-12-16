@@ -73,7 +73,7 @@ function packageLines(packages: readonly string[]): string[] {
   if (packages.length === 0) return []
   const outside = outsidePackage(packages)
   return [`packages in its stack, innermost first: ${packages.join(', ')}`,
-    ...(outside === undefined ? [] : [`first package outside DeepSeek Harness: ${outside}`])]
+    ...(outside === undefined ? [] : [`first package outside SystemYuan: ${outside}`])]
 }
 
 /**

@@ -118,7 +118,7 @@ Type=Application
 Icon=dsh-plugin-desktop-beta
 Icon[zh_CN]=dsh-plugin-desktop-beta
 StartupWMClass=dsh-plugin-desktop-beta
-Comment=Agentic coding desktop for the DeepSeek Harness (Next)
+Comment=Agentic coding desktop for the SystemYuan (Next)
 Categories=Development;
 
 [Desktop Action new-window]
@@ -150,7 +150,7 @@ Exec="/opt/SystemYuan/dsh-plugin-desktop-beta" %U
 Terminal=false
 Type=Application
 StartupWMClass=dsh-plugin-desktop-beta
-Comment=Agentic coding desktop for the DeepSeek Harness (Next)
+Comment=Agentic coding desktop for the SystemYuan (Next)
 Categories=Development;
 Icon=${classic}
 TryExec=/opt/SystemYuan/dsh-plugin-desktop-beta

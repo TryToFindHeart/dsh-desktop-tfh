@@ -510,7 +510,7 @@
       "icon": "build/icons",
       "artifactName": "SystemYuan-${version}-${arch}.${ext}",
       "category": "Development",
-      "synopsis": "Agentic coding desktop for the DeepSeek Harness (Beta)",
+      "synopsis": "Agentic coding desktop for the SystemYuan (Beta)",
       "maintainer": "DeepSeek <dsh-desktop@deepseek.com>",
       "executableName": "dsh-desktop-beta",
       "syncDesktopName": true,

@@ -177,7 +177,7 @@ it('reports a fail-loud Host crash with its block, the packages in its stack and
   runtime.report(new DesktopHostExitError(1, null, '[flaky] disposing', 'dsh: fatal uncaught exception: TypeError: tick failed', { stderr, crash: hostCrash(stderr) }), 'host-runtime')
   const text = readFileSync((await runtime.failureReportFile())!, 'utf8')
   expect(text).toContain('--- Host fatal error (as the Host printed it before exiting) ---\ndsh: fatal uncaught exception: TypeError: tick failed\n    at tick (/profile/')
-  expect(text).toContain('packages in its stack, innermost first: dsh-flaky@2.1.0\nfirst package outside DeepSeek Harness: dsh-flaky@2.1.0\n')
+  expect(text).toContain('packages in its stack, innermost first: dsh-flaky@2.1.0\nfirst package outside SystemYuan: dsh-flaky@2.1.0\n')
   expect(text).toContain('--- Host stderr (oldest first) ---\ndsh-plugin-desktop-beta: outbound proxy = none\n[flaky] tick\n')
   expect(text).not.toContain('private-value')
 })

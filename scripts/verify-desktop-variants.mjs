@@ -131,8 +131,8 @@ const FILE_SPECIFIC_PAIRS = {
     ],
     ['--channel next', '--channel beta'],
     [
-      'Agentic coding desktop for the DeepSeek Harness (Next)',
-      'Agentic coding desktop for the DeepSeek Harness (Beta)',
+      'Agentic coding desktop for the SystemYuan (Next)',
+      'Agentic coding desktop for the SystemYuan (Beta)',
     ],
     ['"desktopName": "dsh-desktop-next.desktop"', '"desktopName": "dsh-desktop-beta.desktop"'],
     ['"executableName": "dsh-desktop-next"', '"executableName": "dsh-desktop-beta"'],

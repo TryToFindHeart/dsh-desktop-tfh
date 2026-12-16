@@ -1,7 +1,7 @@
 {
   "name": "dsh-plugin-desktop",
   "version": "2.0.18",
-  "description": "DSH Desktop: an Electron shell composed as a DeepSeek Harness Cordis plugin",
+  "description": "系统院智能体桌面集成（基于 DeepSeek Harness）",
   "desktopName": "dsh-desktop.desktop",
   "license": "MIT",
   "publishConfig": {
@@ -509,7 +509,7 @@
       "icon": "build/icons",
       "artifactName": "DSH-Desktop-${version}-${arch}.${ext}",
       "category": "Development",
-      "synopsis": "Agentic coding desktop for the DeepSeek Harness",
+      "synopsis": "Agentic coding desktop for the SystemYuan",
       "maintainer": "DeepSeek <dsh-desktop@deepseek.com>",
       "executableName": "dsh-desktop",
       "syncDesktopName": true,
