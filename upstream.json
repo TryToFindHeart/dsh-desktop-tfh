@@ -1,5 +1,5 @@
 {
-  "repository": "https://github.com/TryToFindHeart/dsh-desktop-tfh.git",
+  "repository": "https://github.com/TryToFindHeart/deepseek-harness.git",
   "activeChannel": "beta",
   "channels": {
     "stable": {
