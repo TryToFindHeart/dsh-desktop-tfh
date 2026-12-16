@@ -1,5 +1,5 @@
 {
-  "repository": "https://github.com/deepseek-ai/deepseek-harness.git",
+  "repository": "https://github.com/TryToFindHeart/dsh-desktop-tfh.git",
   "activeChannel": "beta",
   "channels": {
     "stable": {
@@ -10,14 +10,14 @@
       "package": "dsh-plugin-desktop"
     },
     "beta": {
-      "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "commit": "6c009b29ec461baa019ae02a44b9e65c874b4876",
       "sourceVersion": "0.2.3-alpha.4",
       "runtimePackageVersion": "0.2.3-alpha.4",
       "runtimeSource": "vendor/dsh-runtime/0.2.3-alpha.4/manifest.json",
       "package": "dsh-plugin-desktop-beta"
     },
     "next": {
-      "commit": "da0d9842537f4ce472691d53ad9467eaa5a0b0a8",
+      "commit": "6c009b29ec461baa019ae02a44b9e65c874b4876",
       "sourceVersion": "0.2.3-alpha.4",
       "runtimePackageVersion": "0.2.3-alpha.4",
       "runtimeSource": "vendor/dsh-runtime/0.2.3-alpha.4/manifest.json",
