@@ -1,7 +1,7 @@
-diff --git a/lib/devtools/chunks/legacy-dM_vujv7.js b/lib/devtools/chunks/legacy-dM_vujv7.js
-index 11d3c18..d3e8fc2 100644
---- a/lib/devtools/chunks/legacy-dM_vujv7.js
-+++ b/lib/devtools/chunks/legacy-dM_vujv7.js
+diff --git a/lib/devtools/chunks/legacy-CtgX2mk0.js b/lib/devtools/chunks/legacy-CtgX2mk0.js
+index ec4c45a..b4d807e 100644
+--- a/lib/devtools/chunks/legacy-CtgX2mk0.js
++++ b/lib/devtools/chunks/legacy-CtgX2mk0.js
 @@ -867,7 +867,7 @@ var Wn = function(e, t, n, r, i) {
  	setWhitelistedShortcuts(e) {}
  	setEyeDropperActive(e) {}
