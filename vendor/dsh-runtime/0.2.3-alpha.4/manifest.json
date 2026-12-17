@@ -1,7 +1,7 @@
 {
   "formatVersion": 1,
   "repository": "https://github.com/TryToFindHeart/deepseek-harness.git",
-  "commit": "17fe1539e023be71cd5e30b0b8edec04172e3d76",
+  "commit": "90d90d9b883a1ff1d467149493be1602611c454f",
   "version": "0.2.3-alpha.4",
   "buildProfile": "official",
   "packages": [
@@ -2004,8 +2004,8 @@
       "name": "@deepseek-ai/dsh-client-modules",
       "version": "0.2.3-alpha.4",
       "filename": "deepseek-ai-dsh-client-modules-0.2.3-alpha.4.tgz",
-      "size": 169660,
-      "sha256": "2f7f081db88b7e7164fdf2c73aab8c05176e87455837972b7a7ad14a0791d33c"
+      "size": 169659,
+      "sha256": "3a2d6bae520f25762d38df28b224f42d3503df9dbad301390eb9a8a8d8a52ba5"
     },
     {
       "name": "@deepseek-ai/dsh-client-product-analytics",
@@ -2081,8 +2081,8 @@
       "name": "@deepseek-ai/dsh-client-ui-brand-official",
       "version": "0.2.3-alpha.4",
       "filename": "deepseek-ai-dsh-client-ui-brand-official-0.2.3-alpha.4.tgz",
-      "size": 410705,
-      "sha256": "9b76cd64929d7079df89cbdb621b767ca73f51296296c408c83d1a41e9f2bc91"
+      "size": 410733,
+      "sha256": "093f7b0a518fa86cc5e272a2aca5440b21035e1d5ea4a1039f1c737d4181570b"
     },
     {
       "name": "@deepseek-ai/dsh-client-ui-chat",
@@ -2116,8 +2116,8 @@
       "name": "@deepseek-ai/dsh-client-ui-conversation",
       "version": "0.2.3-alpha.4",
       "filename": "deepseek-ai-dsh-client-ui-conversation-0.2.3-alpha.4.tgz",
-      "size": 974432,
-      "sha256": "8b1eb46f96535df3298a47e0b7c102f1b95c502646909beb93e639ab131b3e50"
+      "size": 973509,
+      "sha256": "c705fbe72142d4a6c7256815e6d056c26485823d7a904b6b4df3128ea0d439b7"
     },
     {
       "name": "@deepseek-ai/dsh-client-ui-deliverables",
@@ -2382,8 +2382,8 @@
       "name": "@deepseek-ai/dsh-client-ui-sidebar",
       "version": "0.2.3-alpha.4",
       "filename": "deepseek-ai-dsh-client-ui-sidebar-0.2.3-alpha.4.tgz",
-      "size": 79427,
-      "sha256": "27ed554b2699c55a5c7a2d93a87c568b53ef5176fb44ba21a109f737746364df"
+      "size": 79426,
+      "sha256": "6201bd509336d69b09ef43be22a0ddc4a41aa8ebd17e79bb5ba29258ed3f8739"
     },
     {
       "name": "@deepseek-ai/dsh-client-ui-sidebar-browser",
@@ -2592,8 +2592,8 @@
       "name": "@deepseek-ai/dsh-web-frontend",
       "version": "0.2.3-alpha.4",
       "filename": "deepseek-ai-dsh-web-frontend-0.2.3-alpha.4.tgz",
-      "size": 920768,
-      "sha256": "72bafd35a60a11b0e252643f07c203736de8d0fe65c2e7620bcfc85b83ba80e4"
+      "size": 920851,
+      "sha256": "0a6bedd8df513a8f0dc769c85d76e1b922b414e1a4d4ba900b4d036a7ee3a754"
     },
     {
       "name": "@deepseek-ai/dsh-workspace-changes",
@@ -2648,8 +2648,8 @@
       "name": "@deepseek-ai/dsh-client-web",
       "version": "0.2.3-alpha.4",
       "filename": "deepseek-ai-dsh-client-web-0.2.3-alpha.4.tgz",
-      "size": 63415,
-      "sha256": "3e58b030dadd79dfcce2b67e8750671f83781cd67ef87f7bf8ddbcfe4914da6d"
+      "size": 63511,
+      "sha256": "7b78759f1d039444a8588c06230e976312034428395a111f4680042d65b831a7"
     },
     {
       "name": "@deepseek-ai/dsh-remote-mock",
