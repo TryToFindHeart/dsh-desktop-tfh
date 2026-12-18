@@ -183,20 +183,8 @@ export class NativeDesktop {
     notification.show()
     return () => { if (this.notifications.delete(notification)) notification.close() }
   }
-  notifyUpdate(version: string, onSelect: () => void): void {
-    if (!Notification.isSupported()) { onSelect(); return }
-    const zh = this.options.language().toLowerCase().startsWith('zh')
-    const notification = new Notification({
-      title: '系统院智能体',
-      body: zh ? `发现新版本 v${version}，点击下载更新。` : `SystemYuan v${version} is available. Click to download the update.`,
-    })
-    this.notifications.add(notification)
-    notification.once('click', () => { this.options.show(); onSelect() })
-    notification.once('close', () => this.notifications.delete(notification))
-    notification.once('failed', (_event, error) => { this.notifications.delete(notification); this.options.warn(error) })
-    notification.show()
-    if (this.notifications.size > 10) { const oldest = this.notifications.values().next().value!; oldest.close(); this.notifications.delete(oldest) }
-  }
+  // 内网定制：不弹出「发现新版本」系统通知。保留签名以维持调用点不变。
+  notifyUpdate(_version: string, _onSelect: () => void): void {}
   close(): void {
     this.tray?.destroy(); this.tray = undefined
     for (const item of this.notifications) item.close()

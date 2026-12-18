@@ -39,8 +39,9 @@ it('keeps the original tray tool order, direct recovery actions and Profile crea
 it('keeps valid escape routes during failure or safe mode and only advertises supported tools', () => {
   const menu = desktopMenu({ ...state, safeMode: true, busy: true, phase: 'error', platform: 'linux', updates: { phase: 'idle', installable: false } }, 'en', vi.fn(), vi.fn())
   expect(menu.some(item => item.label === 'Open DSH Terminal')).toBe(false)
-  expect(menu.find(item => item.label === 'Check for updates')!.enabled).toBe(false)
-  expect(desktopMenu({ ...state, platform: 'darwin', updates: { phase: 'idle', installable: true } }, 'en', vi.fn(), vi.fn()).some(item => item.label === 'Check for updates')).toBe(true)
+  // 内网定制：更新入口整体禁用，任何平台都不再提供「Check for updates」。
+  expect(menu.some(item => item.label === 'Check for updates')).toBe(false)
+  expect(desktopMenu({ ...state, platform: 'darwin', updates: { phase: 'idle', installable: true } }, 'en', vi.fn(), vi.fn()).some(item => item.label === 'Check for updates')).toBe(false)
   expect(desktopMenu({ ...state, platform: 'freebsd', updates: { phase: 'idle', installable: false } }, 'en', vi.fn(), vi.fn()).some(item => item.label === 'Check for updates')).toBe(false)
   expect(menu.find(item => item.label === 'Hot Reload')!.enabled).toBe(false)
   expect(menu.find(item => item.label === 'Quit and Restart')!.enabled).toBe(false)
@@ -50,13 +51,13 @@ it('keeps valid escape routes during failure or safe mode and only advertises su
   expect(desktopMenu({ ...state, browserUrl: 'http://127.0.0.1:1234' }, 'en', vi.fn(), vi.fn()).some(item => item.label === 'Open in Browser')).toBe(true)
 })
 
-it('checks for updates on Linux and hands an available one to the download action', () => {
+it('never exposes an available update in the tray menu after updates are disabled', () => {
   const run = vi.fn()
   const menu = desktopMenu({ ...state, platform: 'linux', updates: { phase: 'available', version: '2.0.22-next', installable: false } }, 'zh-CN', vi.fn(), run)
-  const update = menu.find(item => item.label === '发现新版本 2.0.22-next')!
-  expect(update.enabled).toBe(true)
-  ;(update.click as () => void)()
-  expect(run).toHaveBeenLastCalledWith({ type: 'download-update' })
+  // 内网定制：即使有可用更新，也不渲染更新入口，自然也不会派发 download-update。
+  expect(menu.some(item => item.label === '发现新版本 2.0.22-next')).toBe(false)
+  expect(menu.some(item => item.label === '已是最新版本')).toBe(false)
+  expect(run).not.toHaveBeenCalled()
 })
 
 it('preserves application arguments while replacing one-shot launch modes', () => {

@@ -1,7 +1,6 @@
 /** Preserve the original Desktop tray ordering for the capabilities Next provides. */
 import type { MenuItemConstructorOptions } from 'electron'
 import type { DesktopCommand, DesktopState } from './desktop-contract.ts'
-import { updateAction, updateLabel } from './update-state.ts'
 
 export function desktopMenu(state: DesktopState, language: string, show: () => void, run: (command: DesktopCommand) => void): MenuItemConstructorOptions[] {
   const t = (zh: string, en: string): string => language.toLowerCase().startsWith('zh') ? zh : en
@@ -27,7 +26,6 @@ export function desktopMenu(state: DesktopState, language: string, show: () => v
     ] },
     { type: 'separator' },
     action(t('设置…', 'Settings…'), 'controls'),
-    ...(['darwin', 'win32', 'linux'].includes(state.platform) && state.updates ? [action(updateLabel(state.updates, language), updateAction(state.updates) ?? 'check-updates', !!updateAction(state.updates))] : []),
     ...(state.browserUrl ? [action(t('在浏览器中打开', 'Open in Browser'), 'open-browser')] : []),
     { label: t('恢复助手…', 'Recovery Assistant…'), click: () => run({ type: 'controls', page: 'recovery' }) },
     { type: 'separator' },

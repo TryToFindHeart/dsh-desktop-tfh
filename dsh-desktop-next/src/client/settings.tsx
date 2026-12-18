@@ -11,7 +11,6 @@ import { DEFAULT_HOST_STARTUP_TIMEOUT, HOST_STARTUP_TIMEOUT_PRESETS, hostStartup
 import { NextSettingsAdapter } from './settings-adapter.ts'
 import { DesktopPermissionsSection } from './permissions.tsx'
 import { useDesktopState } from './desktop-state.ts'
-import { NextUpdateSettings } from './updates.tsx'
 
 export function desktopTranslate(language: string): (key: string) => string {
   const copy = language.startsWith('zh') ? zh : en
@@ -285,7 +284,6 @@ function NextGeneralOptions({ adapter, state, language }: { adapter: NextSetting
         <Button variant="outline" size="sm" className="dshDesktopSettingsButton" disabled={busy || state.busy || state.safeMode} onClick={() => { command({ type: 'restart-onboarding' }) }}>{t('重新打开', 'Reopen')}</Button>
       </div>
     </DesktopSettingsGroup>
-    <NextUpdateSettings state={state} language={language} run={command} />
   </>
 }
 

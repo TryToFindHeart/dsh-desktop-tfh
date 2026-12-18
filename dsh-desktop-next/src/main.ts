@@ -409,6 +409,8 @@ function quitWithoutConfirmation(): void {
   app.quit()
 }
 const permissions = createNativePermissions()
+/** 内网定制：版本由我们自己管理，关闭更新检查、系统通知与弹窗，避免任何外网更新请求。 */
+const UPDATES_DISABLED = true
 const updateInstaller = new NextUpdateInstaller({ platform: process.platform, executable: process.execPath,
   language: () => windowsLanguage,
   log: error => runtime.diagnostics.append(String(error), 'warn') })
@@ -420,12 +422,8 @@ const updates = new NextUpdates({ version, platform: process.platform, packaged:
   request: (url, init) => net.fetch(url, { ...init, credentials: 'omit' }),
   artifactRequest: createArtifactRequest(),
   changed: () => { if (app.isReady() && !quitting) native.refresh() },
-  available: nextVersion => {
-    if (app.isReady() && !quitting) {
-      native.notifyUpdate(nextVersion, () => {
-        void promptAvailableUpdate().catch(error => runtime.diagnostics.append(String(error), 'warn'))
-      })
-    }
+  available: () => {
+    // 内网定制：发现新版本时不做任何系统通知或更新弹窗。
   },
   log: error => runtime.diagnostics.append(String(error), 'warn'),
   prepare: (path, nextVersion, directory, signal) => updateInstaller.prepare(path, nextVersion, directory, signal),
@@ -991,6 +989,7 @@ function openUpdateDownload(version: string | undefined): void {
   void shell.openExternal(releaseNotesUrl(version)).catch(error => runtime.diagnostics.append(String(error), 'warn'))
 }
 async function promptAvailableUpdate(): Promise<void> {
+  if (UPDATES_DISABLED) return
   if (quitting || runtime.busy) return
   const snapshot = updates.snapshot()
   const manual = manualUpdate(snapshot, process.platform)
@@ -1057,6 +1056,8 @@ async function performCommand(input: Record<string, unknown>, type: string, sour
   if (type === 'close-controls') { shellWindow?.close(); return }
   if (type === 'quit') { app.quit(); return }
   if (['check-updates', 'download-update', 'install-update'].includes(type)) {
+    // 内网定制：检查/下载/安装更新命令不再执行任何动作。
+    if (UPDATES_DISABLED) return
     if (!['darwin', 'win32', 'linux'].includes(process.platform) || quitting || runtime.busy) return
     if (type === 'check-updates') {
       if (web) {
@@ -2059,7 +2060,8 @@ async function main(): Promise<void> {
   // Without a display the tray's GTK fallback ends the process, and nothing could show an update either.
   if (!displayless) {
     native.createTray()
-    updates.start()
+    // 内网定制：不启动更新轮询，避免任何外网版本检查请求。
+    if (!UPDATES_DISABLED) updates.start()
   }
   Menu.setApplicationMenu(process.platform === 'win32' ? null : Menu.buildFromTemplate(
     roleApplicationMenuTemplate(native.items(), windowsLanguage),

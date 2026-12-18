@@ -12,7 +12,6 @@ import {
   NextStartupLimit,
 } from './settings.tsx'
 import { type ServiceSettingsAdapter, triggerBrowserDownload } from './service-settings-client.ts'
-import { NextUpdateSettings } from './updates.tsx'
 
 type ServiceRestartAction = 'restart' | 'restart-app'
 
@@ -221,14 +220,6 @@ function ServiceDiagnosticsOptions({ adapter, state, language, displayless }: {
         </button>
       </div>
     </DesktopSettingsGroup>
-
-    <NextUpdateSettings
-      state={state}
-      language={language}
-      browserOnly
-      displayless={displayless}
-      run={command => { if (command.type === 'check-updates') void run(async () => { await adapter.command({ type: 'check-updates' }, true) }) }}
-    />
 
     {confirmRestart && (
       <div className="dshDesktopSettingsDialogBackdrop" role="presentation">

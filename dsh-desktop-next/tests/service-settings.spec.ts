@@ -362,9 +362,10 @@ describe('NextServiceSettings UI', () => {
     expect(html).toContain('重启应用')
     expect(html).toContain('诊断级别')
     expect(html).toContain('下载诊断信息')
-    expect(html).toContain('更新公告')
-    expect(html).toContain('前往下载')
-    expect(html).toContain('检查更新')
+    // 内网定制：应用更新栏整块隐藏，相关文案与按钮不再渲染。
+    expect(html).not.toContain('更新公告')
+    expect(html).not.toContain('前往下载')
+    expect(html).not.toContain('检查更新')
 
     // Desktop-only controls must never appear
     for (const forbidden of [

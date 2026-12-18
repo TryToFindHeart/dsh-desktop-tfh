@@ -1131,17 +1131,15 @@ it('explains a Windows renderer launch failure only for the Desktop windows', as
   }
 })
 
-it.each(['normal', '--next-safe-mode'])('stages an explicit update before hiding windows, and preserves its installer until handoff in %s', async mode => {
+it.each(['normal', '--next-safe-mode'])('ignores an explicit update command when updates are disabled in %s', async mode => {
   const home = mkdtempSync(join(tmpdir(), 'next-install-update-'))
   vi.stubEnv('DSH_DESKTOP_NEXT_HOME', home)
   const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
   Object.defineProperty(process, 'platform', { ...platform, value: 'darwin' })
   const argv = [...process.argv]
   if (mode !== 'normal') process.argv.push(mode)
-  let stageReady!: () => void
-  const stagedPath = () => join(fixture.appPaths.get('userData')!, 'staged-update')
-  const stage = vi.fn(() => new Promise<void>(resolve => { stageReady = () => { writeFileSync(stagedPath(), 'installer'); resolve() } }))
-  const launch = vi.fn(async () => { expect(readFileSync(stagedPath(), 'utf8')).toBe('installer') })
+  const stage = vi.fn(async () => {})
+  const launch = vi.fn(async () => {})
   vi.doMock('../src/update-installer.ts', () => ({ NextUpdateInstaller: class { stage = stage; launch = launch } }))
   vi.doMock('../src/updates.ts', () => ({ NextUpdates: class {
     constructor(private options: { install(): Promise<void> }) {}
@@ -1150,20 +1148,17 @@ it.each(['normal', '--next-safe-mode'])('stages an explicit update before hiding
     dispose = async () => {}
     install = () => this.options.install()
   } }))
-  let closed!: () => void
-  fixture.close.mockImplementationOnce(() => new Promise<void>(resolve => { closed = resolve }))
   try {
     await import('../src/main.ts')
     await vi.waitFor(() => expect(fixture.windows).toHaveLength(1))
     const window = fixture.windows[0]; window.visible = true
     const sender = { sender: window.webContents, senderFrame: window.webContents.mainFrame }
+    // 内网定制：install-update 命令被短路，不 stage、不关闭窗口、不启动安装器。
     await fixture.handlers.get('dsh-next:command')!(sender, { type: 'install-update' })
-    expect(stage).toHaveBeenCalledOnce(); expect(fixture.close).not.toHaveBeenCalled(); expect(window.visible).toBe(true)
-    stageReady()
-    await vi.waitFor(() => expect(fixture.close).toHaveBeenCalledOnce())
-    expect(window.visible).toBe(false); expect(launch).not.toHaveBeenCalled()
-    closed()
-    await vi.waitFor(() => expect(launch).toHaveBeenCalledOnce())
+    expect(stage).not.toHaveBeenCalled()
+    expect(fixture.close).not.toHaveBeenCalled()
+    expect(window.visible).toBe(true)
+    expect(launch).not.toHaveBeenCalled()
   } finally {
     Object.defineProperty(process, 'platform', platform)
     vi.doUnmock('../src/update-installer.ts'); vi.doUnmock('../src/updates.ts')
@@ -1172,14 +1167,13 @@ it.each(['normal', '--next-safe-mode'])('stages an explicit update before hiding
   }
 })
 
-it.each(['timeout', 'failure'] as const)('still launches a staged update before forced exit when shutdown hits %s', async outcome => {
+it.each(['timeout', 'failure'] as const)('does not stage or force-exit for an update when updates are disabled (%s)', async outcome => {
   const home = mkdtempSync(join(tmpdir(), 'next-install-update-forced-'))
   vi.stubEnv('DSH_DESKTOP_NEXT_HOME', home)
   const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
   Object.defineProperty(process, 'platform', { ...platform, value: 'darwin' })
-  const stagedPath = () => join(fixture.appPaths.get('userData')!, 'staged-update')
-  const stage = vi.fn(async () => { writeFileSync(stagedPath(), 'installer') })
-  const launch = vi.fn(async () => { expect(readFileSync(stagedPath(), 'utf8')).toBe('installer') })
+  const stage = vi.fn(async () => {})
+  const launch = vi.fn(async () => {})
   vi.doMock('../src/update-installer.ts', () => ({ NextUpdateInstaller: class { stage = stage; launch = launch } }))
   vi.doMock('../src/updates.ts', () => ({ NextUpdates: class {
     constructor(private options: { install(): Promise<void> }) {}
@@ -1188,12 +1182,6 @@ it.each(['timeout', 'failure'] as const)('still launches a staged update before 
     dispose = async () => {}
     install = () => this.options.install()
   } }))
-  let finishClose!: () => void
-  if (outcome === 'timeout') {
-    fixture.close.mockImplementationOnce(() => new Promise<void>(resolve => { finishClose = resolve }))
-  } else {
-    fixture.close.mockRejectedValueOnce(new Error('Host did not exit'))
-  }
   try {
     await import('../src/main.ts')
     await vi.waitFor(() => expect(fixture.windows).toHaveLength(1))
@@ -1201,25 +1189,13 @@ it.each(['timeout', 'failure'] as const)('still launches a staged update before 
     const window = fixture.windows[0]
     const sender = { sender: window.webContents, senderFrame: window.webContents.mainFrame }
     if (outcome === 'timeout') vi.useFakeTimers()
+    // 内网定制：install-update 命令被短路，不 stage、不强制退出、不写关闭诊断。
     await fixture.handlers.get('dsh-next:command')!(sender, { type: 'install-update' })
-    expect(stage).toHaveBeenCalledOnce()
-    if (outcome === 'timeout') {
-      await vi.advanceTimersByTimeAsync(4_999)
-      expect(launch).not.toHaveBeenCalled()
-      expect(app.exit).not.toHaveBeenCalled()
-      await vi.advanceTimersByTimeAsync(1)
-      expect(launch).toHaveBeenCalledOnce()
-      expect(app.exit).toHaveBeenCalledExactlyOnceWith(1)
-      expect(fixture.diagnosticAppend).toHaveBeenCalledWith(expect.objectContaining({ source: 'electron', event: 'shutdown.timeout', level: 'error' }))
-      finishClose()
-      await vi.advanceTimersByTimeAsync(10_000)
-      expect(launch).toHaveBeenCalledOnce()
-      expect(app.exit).toHaveBeenCalledOnce()
-    } else {
-      await vi.waitFor(() => expect(app.exit).toHaveBeenCalledExactlyOnceWith(1))
-      expect(launch).toHaveBeenCalledOnce()
-      expect(fixture.diagnosticAppend).toHaveBeenCalledWith(expect.objectContaining({ source: 'electron', event: 'shutdown.failed', level: 'error' }))
-    }
+    expect(stage).not.toHaveBeenCalled()
+    expect(launch).not.toHaveBeenCalled()
+    expect(app.exit).not.toHaveBeenCalled()
+    expect(fixture.diagnosticAppend).not.toHaveBeenCalledWith(expect.objectContaining({ event: 'shutdown.timeout' }))
+    expect(fixture.diagnosticAppend).not.toHaveBeenCalledWith(expect.objectContaining({ event: 'shutdown.failed' }))
   } finally {
     Object.defineProperty(process, 'platform', platform)
     vi.useRealTimers()
@@ -1228,7 +1204,7 @@ it.each(['timeout', 'failure'] as const)('still launches a staged update before 
   }
 })
 
-it('sends an available Linux update to its release page from the tray and Settings instead of downloading it', async () => {
+it('does not expose or download updates when updates are disabled on Linux', async () => {
   const home = mkdtempSync(join(tmpdir(), 'next-linux-update-'))
   vi.stubEnv('DSH_DESKTOP_NEXT_HOME', home)
   const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
@@ -1252,18 +1228,15 @@ it('sends an available Linux update to its release page from the tray and Settin
     const window = fixture.windows[0]
     const sender = { sender: window.webContents, senderFrame: window.webContents.mainFrame }
     expect(fixture.handlers.get('dsh-next:state')!(sender).updates).toEqual(snapshot)
-    // A tray check that finds an update explains the manual update before it opens the release page.
-    fixture.trays[0].menu.find((item: any) => item.label === '已是最新版本').click()
-    await vi.waitFor(() => expect(shell.openExternal).toHaveBeenCalledOnce())
-    expect(check).toHaveBeenCalledOnce()
-    expect(dialog.showMessageBox).toHaveBeenCalledOnce()
-    expect(vi.mocked(dialog.showMessageBox).mock.calls[0]!.at(-1)).toMatchObject({ message: '发现新版本 2.0.22-beta.1',
-      buttons: ['前往下载', '稍后'], detail: expect.stringContaining('deb、AppImage 或 tar.gz') })
-    expect(shell.openExternal).toHaveBeenLastCalledWith(`https://github.com/anywhere-labs/dsh-desktop/releases/tag/v${snapshot.version}`)
-    // The Settings and tray download action opens the same page without asking again.
+    // 内网定制：无更新弹窗、不打开外链、不触发检查/下载；托盘无更新菜单项。
+    expect(shell.openExternal).not.toHaveBeenCalled()
+    expect(dialog.showMessageBox).not.toHaveBeenCalled()
+    expect(check).not.toHaveBeenCalled()
+    expect(fixture.trays[0].menu.some((item: any) => item.label === '已是最新版本')).toBe(false)
     await fixture.handlers.get('dsh-next:command')!(sender, { type: 'download-update' })
-    expect(shell.openExternal).toHaveBeenCalledTimes(2)
-    expect(dialog.showMessageBox).toHaveBeenCalledOnce()
+    expect(shell.openExternal).not.toHaveBeenCalled()
+    expect(dialog.showMessageBox).not.toHaveBeenCalled()
+    expect(check).not.toHaveBeenCalled()
     expect(download).not.toHaveBeenCalled()
   } finally {
     Object.defineProperty(process, 'platform', platform)
@@ -1272,7 +1245,7 @@ it('sends an available Linux update to its release page from the tray and Settin
   }
 })
 
-it('sends an available update of a portable Windows copy to its release page instead of running Setup', async () => {
+it('keeps updates disabled for a portable Windows copy without opening its release page', async () => {
   const home = mkdtempSync(join(tmpdir(), 'next-portable-update-'))
   vi.stubEnv('DSH_DESKTOP_NEXT_HOME', home)
   const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
@@ -1300,15 +1273,15 @@ it('sends an available update of a portable Windows copy to its release page ins
     const window = fixture.windows[0]
     const sender = { sender: window.webContents, senderFrame: window.webContents.mainFrame }
     expect(fixture.handlers.get('dsh-next:state')!(sender).updates).toEqual({ ...snapshot, portable: true })
-    fixture.trays[0].menu.find((item: any) => item.label === '已是最新版本').click()
-    await vi.waitFor(() => expect(shell.openExternal).toHaveBeenCalledOnce())
-    expect(check).toHaveBeenCalledOnce()
-    expect(dialog.showMessageBox).toHaveBeenCalledOnce()
-    expect(vi.mocked(dialog.showMessageBox).mock.calls[0]!.at(-1)).toMatchObject({ message: '发现新版本 2.0.22-beta.1',
-      buttons: ['前往下载', '稍后'], detail: expect.stringContaining('便携版 ZIP') })
-    expect(shell.openExternal).toHaveBeenLastCalledWith(`https://github.com/anywhere-labs/dsh-desktop/releases/tag/v${snapshot.version}`)
+    // 内网定制：便携版也不弹窗、不打开外链、不检查/下载，托盘无更新菜单项。
+    expect(shell.openExternal).not.toHaveBeenCalled()
+    expect(dialog.showMessageBox).not.toHaveBeenCalled()
+    expect(check).not.toHaveBeenCalled()
+    expect(fixture.trays[0].menu.some((item: any) => item.label === '已是最新版本')).toBe(false)
     await fixture.handlers.get('dsh-next:command')!(sender, { type: 'download-update' })
-    expect(shell.openExternal).toHaveBeenCalledTimes(2)
+    expect(shell.openExternal).not.toHaveBeenCalled()
+    expect(dialog.showMessageBox).not.toHaveBeenCalled()
+    expect(check).not.toHaveBeenCalled()
     expect(download).not.toHaveBeenCalled()
   } finally {
     Object.defineProperty(process, 'platform', platform)
@@ -2798,7 +2771,7 @@ it.each([1, 0])('asks once, in its own words, before Quit and Restart interrupts
   }
 })
 
-it('asks once before installing an update interrupts work, and leaves the update ready when cancelled', async () => {
+it('ignores an update installation command without interrupting work when updates are disabled', async () => {
   const home = mkdtempSync(join(tmpdir(), 'next-quit-update-'))
   vi.stubEnv('DSH_DESKTOP_NEXT_HOME', home)
   const platform = Object.getOwnPropertyDescriptor(process, 'platform')!
@@ -2814,16 +2787,11 @@ it('asks once before installing an update interrupts work, and leaves the update
   } }))
   try {
     const { command, dialog } = await launchForQuit('darwin', { activeTasks: true, scheduledTasks: true })
-    vi.mocked(dialog.showMessageBox).mockResolvedValueOnce({ response: 1, checkboxChecked: false })
+    // 内网定制：install-update 被短路，不弹任务中断确认、不 stage、不启动安装器，也不残留弹窗 mock。
     await command({ type: 'install-update' })
     expect(stage).not.toHaveBeenCalled()
-    expect(vi.mocked(dialog.showMessageBox).mock.calls).toEqual([[{ type: 'warning', title: 'SystemYuan', message: '安装更新并重启系统院智能体？',
-      detail: '当前正在运行的任务将会中断，且应用关闭期间，定时任务不会运行', buttons: ['安装并重启', '取消'], defaultId: 0, cancelId: 1, noLink: true }]])
-    await command({ type: 'install-update' })
-    expect(stage).toHaveBeenCalledOnce()
-    await vi.waitFor(() => expect(launch).toHaveBeenCalledOnce())
-    // The installer handoff does not ask a second time.
-    expect(dialog.showMessageBox).toHaveBeenCalledTimes(2)
+    expect(launch).not.toHaveBeenCalled()
+    expect(vi.mocked(dialog.showMessageBox).mock.calls).toEqual([])
   } finally {
     Object.defineProperty(process, 'platform', platform)
     vi.doUnmock('../src/update-installer.ts'); vi.doUnmock('../src/updates.ts')
