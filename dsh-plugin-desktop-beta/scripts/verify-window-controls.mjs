@@ -966,29 +966,16 @@ try {
   controlState.safeMode = false
   await page.waitForFunction(() => [...document.querySelectorAll('[data-next-app-icon] [role="radio"]')].every(button => !button.disabled))
   assert.equal(await checkedIcon(), '默认')
-  const updateSection = settings.locator('[data-next-updates]')
-  const releaseNotes = updateSection.getByRole('link', { name: /^(更新公告|Release notes)$/ })
-  assert.equal(await releaseNotes.getAttribute('href'), `https://github.com/anywhere-labs/dsh-desktop/releases/tag/v${controlState.version}`)
-  assert.equal(await releaseNotes.getAttribute('target'), '_blank')
-  assert.equal(await releaseNotes.getAttribute('rel'), 'noopener noreferrer')
-  await updateSection.getByRole('button', { name: /检查更新|Check for updates/ }).click()
-  assert.equal(controlCommands.at(-1).type, 'check-updates')
-  controlState.updates = { phase: 'downloading', version: '2.0.20-beta.2', installable: true, received: 50, total: 100 }
-  await updateSection.getByText(/正在下载更新 50%|Downloading update 50%/).waitFor()
-  assert.equal(await updateSection.locator('progress').getAttribute('value'), '50')
-  assert.equal(await releaseNotes.getAttribute('href'), `https://github.com/anywhere-labs/dsh-desktop/releases/tag/v${controlState.updates.version}`)
-  await updateSection.scrollIntoViewIfNeeded()
-  await page.screenshot({ path: join(screenshots, 'desktop-update-progress.png'), animations: 'disabled' })
-  controlState.updates = { phase: 'ready', version: '2.0.20-beta.2', installable: true }
-  await updateSection.getByRole('button', { name: /安装并重启|Install and restart/ }).click()
-  assert.equal(controlCommands.at(-1).type, 'install-update')
-  controlState.updates = { phase: 'idle', installable: true }
-  // The setup wizard has its own row in General, between system permissions and app updates.
+  // Intranet build: the app-updates block is removed entirely. Assert it is gone instead of driving it.
+  assert.equal(await settings.locator('[data-next-updates]').count(), 0)
+  assert.equal(await settings.getByRole('link', { name: /^(更新公告|Release notes)$/ }).count(), 0)
+  assert.equal(await settings.getByRole('button', { name: /检查更新|Check for updates/ }).count(), 0)
+  // The setup wizard has its own row in General, after system permissions and with no app-updates block after it.
   const setupWizardRow = settings.locator('[data-next-setup-wizard]')
   const setupWizard = setupWizardRow.getByRole('button', { name: /^(重新打开|Reopen)$/ })
   await setupWizardRow.getByRole('heading', { name: /^(设置向导|Setup wizard)$/ }).waitFor()
   assert.equal(await setupWizardRow.evaluate(row => row.previousElementSibling?.getAttribute('aria-label') === '系统权限'
-    && row.nextElementSibling?.matches('[data-next-updates]')), true)
+    && row.nextElementSibling?.matches('[data-next-updates]') !== true), true)
   await setupWizard.click()
   assert.equal(controlCommands.at(-1).type, 'restart-onboarding')
   await page.waitForFunction(() => document.querySelector('[data-next-setup-wizard] button')?.disabled === false)
@@ -1440,9 +1427,10 @@ try {
   await caLink.waitFor({ state: 'visible' })
   assert.ok((await caLink.getAttribute('href') ?? '').endsWith('/api/desktop-next/service-settings/ca'))
 
-  // Diagnostics & service: diagnostic level change, restart confirmation modal (cancel), diagnostics download with temp cleanup, and update badge.
+  // Diagnostics & service: diagnostic level change, restart confirmation modal (cancel), diagnostics download with temp cleanup.
   await serviceSection.getByRole('tab', { name: '诊断与服务' }).click()
-  await serviceSection.getByText('无头模式', { exact: true }).waitFor({ state: 'visible' })
+  // Intranet build: the app-updates block (which carried the headless badge) is removed from Service settings.
+  assert.equal(await serviceSection.getByText('无头模式', { exact: true }).count(), 0)
   await serviceSection.getByRole('button', { name: '诊断级别' }).click()
   await webPage.getByRole('menu').getByRole('menuitem', { name: '开发者', exact: true }).click()
   assert.deepEqual(serviceCommands.at(-1), { type: 'preferences', preferences: { developerLogging: true, logLevel: 'debug' } })
