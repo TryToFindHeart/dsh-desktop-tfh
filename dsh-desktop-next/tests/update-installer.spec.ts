@@ -44,7 +44,7 @@ it('rejects Stable installers and an unexpected release even when the archive is
   expect(() => assertNextMacBundle('ai.deepseek.dsh.desktop.next', { name: 'dsh-desktop-next', version: '2.0.14-next' }, '2.0.14-next')).not.toThrow()
   expect(() => assertNextMacBundle('ai.deepseek.dsh.desktop', { name: 'dsh-desktop-next', version: '2.0.14-next' }, '2.0.14-next')).toThrow()
   expect(() => assertNextMacBundle('ai.deepseek.dsh.desktop.next', { name: 'dsh-desktop-next', version: '2.0.13-next' }, '2.0.14-next')).toThrow()
-  expect(() => assertNextWindowsInstaller({ ProductName: '系统院智能体', ProductVersion: '2.0.14-next' }, '2.0.14-next')).not.toThrow()
+  expect(() => assertNextWindowsInstaller({ ProductName: '中船系统院', ProductVersion: '2.0.14-next' }, '2.0.14-next')).not.toThrow()
   expect(() => assertNextWindowsInstaller({ ProductName: 'DSH Desktop', ProductVersion: '2.0.14-next' }, '2.0.14-next')).toThrow()
 })
 
@@ -54,7 +54,7 @@ it('launches the Windows NSIS installer visibly without /S so progress is shown 
   await writeFile(exe, 'installer')
   execFileMock.mockImplementation((_file: string, _args: string[], _opts: unknown, callback: (err: Error | null, stdout: string, stderr: string) => void) => {
     callback(null, JSON.stringify({
-      ProductName: '系统院智能体',
+      ProductName: '中船系统院',
       ProductVersion: '2.0.18-next.1',
     }), '')
   })
@@ -81,7 +81,7 @@ it('notices a Windows installer removed from the temporary directory before the 
   const exe = join(root, 'SystemYuan-Setup-2.0.18-next.1.exe')
   await writeFile(exe, 'installer')
   execFileMock.mockImplementation((_file: string, _args: string[], _opts: unknown, callback: (err: Error | null, stdout: string, stderr: string) => void) => {
-    callback(null, JSON.stringify({ ProductName: '系统院智能体', ProductVersion: '2.0.18-next.1' }), '')
+    callback(null, JSON.stringify({ ProductName: '中船系统院', ProductVersion: '2.0.18-next.1' }), '')
   })
   const installer = new NextUpdateInstaller({
     platform: 'win32',

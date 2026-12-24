@@ -2,7 +2,7 @@
   "name": "dsh-desktop-next",
   "version": "2.0.25-next",
   "private": true,
-  "description": "系统院智能体桌面集成（基于 DeepSeek Harness）",
+  "description": "中船系统院桌面集成（基于 DeepSeek Harness）",
   "desktopName": "dsh-desktop-next.desktop",
   "license": "MIT",
   "repository": {
@@ -439,9 +439,9 @@
           "en",
           "zh_CN"
         ],
-        "NSMicrophoneUsageDescription": "系统院智能体在你启用录音功能时使用麦克风。",
-        "NSAudioCaptureUsageDescription": "系统院智能体在你请求时捕获屏幕音频。",
-        "NSLocalNetworkUsageDescription": "系统院智能体在你启用网络访问时连接到本地网络设备。",
+        "NSMicrophoneUsageDescription": "中船系统院在你启用录音功能时使用麦克风。",
+        "NSAudioCaptureUsageDescription": "中船系统院在你请求时捕获屏幕音频。",
+        "NSLocalNetworkUsageDescription": "中船系统院在你启用网络访问时连接到本地网络设备。",
         "NSAppTransportSecurity": {
           "NSAllowsLocalNetworking": true
         }
@@ -496,7 +496,7 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "differentialPackage": false,
-      "shortcutName": "系统院智能体",
+      "shortcutName": "中船系统院",
       "useZip": false,
       "artifactName": "SystemYuan-${version}-${arch}-Setup.${ext}",
       "installerIcon": "build/app-icon.ico",

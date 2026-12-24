@@ -120,7 +120,7 @@ const displayless = displaylessLaunch(process.platform, process.argv)
 if (displayless) app.disableHardwareAcceleration()
 const normalElectronData = join(home, 'electron-user-data')
 privateDirectory(normalElectronData)
-app.setName('系统院智能体')
+app.setName('中船系统院')
 // Keep one application owner across normal and safe launches, before switching
 // Chromium storage to the disposable environment.
 app.setPath('userData', normalElectronData)
@@ -236,7 +236,7 @@ if (!ownsInstance && displayless) {
   windowsLanguage = preferredDesktopLocale(app.getPreferredSystemLanguages())
   // This launch cannot tell how the running one started; each kind shows the link in its own place.
   process.stderr.write(`${t(
-    '系统院智能体已在运行。如果它是在无桌面环境中启动的，会在自己的终端或服务日志里再打印一次浏览器访问链接；如果它运行在桌面上，请在它的设置里查看浏览器访问链接。',
+    '中船系统院已在运行。如果它是在无桌面环境中启动的，会在自己的终端或服务日志里再打印一次浏览器访问链接；如果它运行在桌面上，请在它的设置里查看浏览器访问链接。',
     'SystemYuan is already running. Started without a desktop, it prints the browser access link again in its own terminal or service log; running on a desktop, it shows the link in its settings.')}\n`)
 }
 /** The official account plugin's embedded Platform page; the Host supplies its grant and the application renderer asks for pages. */
@@ -1511,7 +1511,7 @@ async function recoveryAction(input: Record<string, unknown>): Promise<void> {
   const action = input.action
   recoveryNotice = undefined
   if (action === 'restart') {
-    if (!await confirmed(runtime.safeMode ? t('退出安全模式并重启？', 'Exit Safe Mode and restart?') : t('现在重启系统院智能体？', 'Restart SystemYuan now?'),
+    if (!await confirmed(runtime.safeMode ? t('退出安全模式并重启？', 'Exit Safe Mode and restart?') : t('现在重启中船系统院？', 'Restart SystemYuan now?'),
       runtime.safeMode
         ? t('应用将返回原 Profile，并移除临时环境。临时数据不会保留，正在运行的任务会中断。', 'The app will return to the original Profile and remove the temporary environment. Temporary data will not be kept, and running tasks will be interrupted.')
         : t('应用将退出恢复助手，重新启动原 Profile。', 'The app will leave the recovery assistant and restart the original Profile.'))) return
@@ -1623,7 +1623,7 @@ async function recoveryAction(input: Record<string, unknown>): Promise<void> {
  */
 function execDshCommand(args: readonly string[]): never {
   if (dataLocation.error) {
-    console.error(`dsh-desktop-next: the data directory choice cannot be read; open 系统院智能体 to repair it: ${dataLocation.error}`)
+    console.error(`dsh-desktop-next: the data directory choice cannot be read; open 中船系统院 to repair it: ${dataLocation.error}`)
     return process.exit(1)
   }
   let profile: string | undefined
@@ -2141,7 +2141,7 @@ function stopWithoutDisplay(): void {
   displaylessFailed = true
   const failure = runtime.state().failure
   const lines = [
-    t(`系统院智能体已停止：${failure || '需要在桌面环境中修复'}`, `SystemYuan stopped: ${failure || 'it needs a desktop environment to recover'}`),
+    t(`中船系统院已停止：${failure || '需要在桌面环境中修复'}`, `SystemYuan stopped: ${failure || 'it needs a desktop environment to recover'}`),
     `${t('日志', 'Log')}: ${runtime.diagnostics.file}`,
   ]
   void runtime.failureReportFile().catch(() => undefined).then(file => {
@@ -2161,7 +2161,7 @@ function announceWithoutDisplay(force = false): void {
   announcedBrowserLink = localUrl
   const port = new URL(localUrl).port
   process.stdout.write(`${[
-    t(`系统院智能体正在无桌面环境中运行（Profile：${runtime.selected}）。`,
+    t(`中船系统院正在无桌面环境中运行（Profile：${runtime.selected}）。`,
       `SystemYuan is running without a desktop environment (Profile: ${runtime.selected}).`),
     `${t('在浏览器中打开', 'Open in a browser')}: ${localUrl}`,
     ...lanUrls.map(url => `${t('局域网内打开', 'Open on the local network')}: ${url}`),

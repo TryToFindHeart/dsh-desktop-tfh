@@ -99,7 +99,7 @@ describe('programDirectoryRefusal', () => {
     const workspace = programDirectoryRefusal('workspace', 'contains', PROGRAM, 'zh')
     expect(workspace.title).toBe('SystemYuan')
     expect(workspace.message).toBe('不能用这个文件夹作为工作区')
-    expect(workspace.detail).toContain('所选文件夹包含系统院智能体的安装目录。')
+    expect(workspace.detail).toContain('所选文件夹包含中船系统院的安装目录。')
     expect(workspace.detail).toContain('低完整性（Low）标签')
     expect(workspace.detail).toContain(`安装目录：${PROGRAM}`)
     expect(workspace.buttons).toEqual(['重新选择', '取消'])

@@ -147,7 +147,7 @@ try {
   }
   await openShell()
   assert.notEqual(await shell.evaluate(element => getComputedStyle(element).getPropertyValue('--spacing').trim()), '')
-  assert.match(await shell.locator('h1').innerText(), /系统院智能体/)
+  assert.match(await shell.locator('h1').innerText(), /中船系统院/)
   // Page 1 is welcome only: no icon radios, no marketplace, no switches.
   assert.equal(await shell.getByRole('radio').count(), 0)
   assert.equal(await shell.getByRole('switch').count(), 0)

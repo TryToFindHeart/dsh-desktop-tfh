@@ -335,7 +335,7 @@ function DesktopOnboarding({ bridge, zh, ctx, renderSurface, renderLoading, rend
   return surface(<section className="dshDesktopAccountSetup" aria-labelledby="desktop-model-title" aria-busy={busy}>
     <div>
       <h1 id="desktop-model-title">{zh ? '模型设置' : 'Model setup'}</h1>
-      <p>{zh ? `为 Profile「${snapshot.profile}」绑定模型。必须设置并验证通过，才能进入系统院智能体。` : `Connect a model for Profile “${snapshot.profile}”. Setup and verification are required before SystemYuan can be used.`}</p>
+      <p>{zh ? `为 Profile「${snapshot.profile}」绑定模型。必须设置并验证通过，才能进入中船系统院。` : `Connect a model for Profile “${snapshot.profile}”. Setup and verification are required before SystemYuan can be used.`}</p>
       <p>{zh ? '这一步无法跳过。可以把任意兼容 OpenAI 协议的模型供应商接入进来，配置会写入本机；点下面的按钮会先从该供应商拉取可用模型，再保存为自定义供应商。' : 'This step cannot be skipped. Connect any OpenAI-compatible model provider; its configuration is stored locally. The button below first fetches the provider\'s available models, then saves it as a custom provider.'}</p>
       <div className="dshDesktopModelFields" style={{ display: 'grid', gap: 12, marginTop: 24 }}>
         <label style={{ display: 'grid', gap: 6 }}>

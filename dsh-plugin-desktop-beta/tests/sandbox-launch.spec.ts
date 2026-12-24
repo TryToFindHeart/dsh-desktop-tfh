@@ -25,7 +25,7 @@ describe('sandbox launch failures', () => {
 describe('sandboxLaunchDialog', () => {
   it('tells an elevated user how to stop running as administrator, the code, and what --no-sandbox costs', () => {
     const text = dialog()
-    expect(text.title).toBe('系统院智能体无法启动')
+    expect(text.title).toBe('中船系统院无法启动')
     expect(text.message).toContain('GPU 进程')
     expect(text.detail).toContain('当前以管理员身份运行')
     expect(text.detail).toContain('右键 DSH Desktop Beta.exe 或它的快捷方式')
@@ -101,7 +101,7 @@ describe('lowIntegrityLaunchDialog', () => {
 
   it('names the labeled folder and the command that gives it Medium integrity again', () => {
     const text = lowIntegrityLaunchDialog({ executable: FILE, labeled: FOLDER }, 'zh')
-    expect(text.title).toBe('系统院智能体无法启动')
+    expect(text.title).toBe('中船系统院无法启动')
     expect(text.message).toContain('低完整性级别')
     expect(text.detail).toContain(`标签来自：${FOLDER}`)
     expect(text.detail).toContain('工作区')

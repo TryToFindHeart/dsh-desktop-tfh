@@ -29,7 +29,7 @@ export function Onboarding({ state, locale, bridge }: { state: Pick<DesktopState
   const animation = useRef<Animation | undefined>(undefined)
   const disabled = busy || transitioning
   const steps = [t('欢迎', 'Welcome'), t('随装随用的能力', 'Ready-to-use capabilities')]
-  const titles = [t('欢迎使用\n系统院智能体', 'Welcome to\nSystemYuan'), t('能力已就绪，\n直接开始。', 'Everything is ready.\nJust start.')]
+  const titles = [t('欢迎使用\n中船系统院', 'Welcome to\nSystemYuan'), t('能力已就绪，\n直接开始。', 'Everything is ready.\nJust start.')]
   const descriptions = [
     t(`为 Profile「${state.selected}」准备好常用能力。\n设置模型后即可开始使用。`, `Your essentials are set up for Profile “${state.selected}”.\nConnect a model and you are ready to go.`),
     t(OFFLINE_PLUGIN_PAGES[0]!.description.zh, OFFLINE_PLUGIN_PAGES[0]!.description.en),

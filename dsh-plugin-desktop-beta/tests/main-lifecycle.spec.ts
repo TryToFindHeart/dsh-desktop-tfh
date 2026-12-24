@@ -1058,7 +1058,7 @@ it('explains the first Windows GPU launch failure in a native dialog, records it
     app.emit('child-process-gone', {}, gpu)
     expect(dialog.showMessageBoxSync).toHaveBeenCalledOnce()
     const options = vi.mocked(dialog.showMessageBoxSync).mock.calls[0]![0]
-    expect(options).toMatchObject({ type: 'error', title: '系统院智能体无法启动', buttons: ['退出'], noLink: true })
+    expect(options).toMatchObject({ type: 'error', title: '中船系统院无法启动', buttons: ['退出'], noLink: true })
     expect(options.message).toContain('GPU 进程')
     expect(options.detail).toContain('以普通权限自动重新启动没有成功')
     expect(options.detail).toContain('「以管理员身份运行此程序」')
@@ -1378,7 +1378,7 @@ it('retains the Host when hiding to tray, restores the window, keeps failed-Host
     await vi.waitFor(() => expect(fixture.windows).toHaveLength(1))
     const window = fixture.windows[0]
     const tray = fixture.trays[0]
-    expect(tray.menu[0].label).toBe('打开系统院智能体')
+    expect(tray.menu[0].label).toBe('打开中船系统院')
     expect(tray.menu.at(-1).accelerator).toBe('CmdOrCtrl+Q')
     expect(tray.menu.some((item: any) => item.accelerator === 'CmdOrCtrl+,')).toBe(true)
     const preventDefault = vi.fn()
@@ -1428,7 +1428,7 @@ it('retains the Host when hiding to tray, restores the window, keeps failed-Host
     expect(() => takeSettings({ sender: controls.webContents, senderFrame: controls.webContents.mainFrame })).toThrow('Rejected')
     fixture.phase = 'ready'
     fixture.handlers.get('dsh-next:locale')!({ ...sender, senderFrame: {} }, 'en')
-    expect(tray.menu[0].label).toBe('打开系统院智能体')
+    expect(tray.menu[0].label).toBe('打开中船系统院')
     fixture.handlers.get('dsh-next:locale')!(sender, 'en')
     expect(tray.menu[0].label).toBe('Open SystemYuan')
     const { app, dialog, systemPreferences, desktopCapturer } = await import('electron')
@@ -2704,7 +2704,7 @@ it.each([
       app.quit()
       await vi.waitFor(() => expect(fixture.diagnosticAppend).toHaveBeenCalledWith({ source: 'electron', event: 'quit.cancelled' }))
       // No owner window: the box is its own top-level window, and macOS is activated so that it shows in front.
-      expect(vi.mocked(dialog.showMessageBox).mock.calls).toEqual([[{ type: 'warning', title: 'SystemYuan', message: '退出系统院智能体？',
+      expect(vi.mocked(dialog.showMessageBox).mock.calls).toEqual([[{ type: 'warning', title: 'SystemYuan', message: '退出中船系统院？',
         detail, buttons: ['退出', '取消'], defaultId: 0, cancelId: 1, noLink: true }]])
       expect(app.focus).toHaveBeenCalledWith({ steal: true })
       expect(fixture.close).not.toHaveBeenCalled()
@@ -2735,7 +2735,7 @@ it('shows the Windows task dialog with the chosen app icon, and quits from it on
     // A second request joins the open decision instead of stacking another box.
     app.quit()
     expect(vi.mocked(dialog.showMessageBox).mock.calls[0]).toEqual([{ type: 'none', icon: expect.objectContaining({ path: expect.stringMatching(/[\\/]build[\\/]app-icon\.ico$/) }),
-      title: 'SystemYuan', message: '退出系统院智能体？', detail: '当前正在运行的任务将会中断', buttons: ['退出', '取消'], defaultId: 0, cancelId: 1, noLink: true }])
+      title: 'SystemYuan', message: '退出中船系统院？', detail: '当前正在运行的任务将会中断', buttons: ['退出', '取消'], defaultId: 0, cancelId: 1, noLink: true }])
     expect(app.focus).not.toHaveBeenCalled()
     answer({ response: 0, checkboxChecked: false })
     await vi.waitFor(() => expect(fixture.close).toHaveBeenCalledOnce())
@@ -2755,7 +2755,7 @@ it.each([1, 0])('asks once, in its own words, before Quit and Restart interrupts
     const { app, command, dialog } = await launchForQuit('darwin', { activeTasks: true, scheduledTasks: false })
     vi.mocked(dialog.showMessageBox).mockResolvedValueOnce({ response, checkboxChecked: false })
     await command({ type: 'restart-app' })
-    expect(vi.mocked(dialog.showMessageBox).mock.calls).toEqual([[expect.objectContaining({ message: '退出并重启系统院智能体？',
+    expect(vi.mocked(dialog.showMessageBox).mock.calls).toEqual([[expect.objectContaining({ message: '退出并重启中船系统院？',
       detail: '当前正在运行的任务将会中断', buttons: ['退出并重启', '取消'] })]])
     if (response === 1) {
       expect(fixture.close).not.toHaveBeenCalled()

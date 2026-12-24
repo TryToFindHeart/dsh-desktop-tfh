@@ -20,12 +20,12 @@ const zh: typeof en = { application: '应用', edit: '编辑', menuBar: '应用�
   view: '查看', reload: '重新加载', forceReload: '强制重新加载', toggleDevTools: '切换开发者工具',
   actualSize: '实际大小', zoomIn: '放大', zoomOut: '缩小', toggleFullScreen: '切换全屏',
   window: '窗口', minimize: '最小化', close: '关闭',
-  aboutProduct: 'SystemYuan', quit: '退出', cancel: '取消', quitTitle: '退出系统院智能体？',
+  aboutProduct: 'SystemYuan', quit: '退出', cancel: '取消', quitTitle: '退出中船系统院？',
   quitActiveTasks: '当前正在运行的任务将会中断',
   quitScheduledTasks: '应用关闭期间，定时任务不会运行',
   quitActiveAndScheduledTasks: '当前正在运行的任务将会中断，且应用关闭期间，定时任务不会运行',
-  quitAndRestart: '退出并重启', quitAndRestartTitle: '退出并重启系统院智能体？',
-  installAndRestart: '安装并重启', installAndRestartTitle: '安装更新并重启系统院智能体？' }
+  quitAndRestart: '退出并重启', quitAndRestartTitle: '退出并重启中船系统院？',
+  installAndRestart: '安装并重启', installAndRestartTitle: '安装更新并重启中船系统院？' }
 
 /** The copy of one built-in language. */
 export type DesktopMessages = typeof en

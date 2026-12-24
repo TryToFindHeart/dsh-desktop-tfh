@@ -27,7 +27,7 @@ function serviceTranslate(language: string, displayless: boolean): (key: string)
           : 'This instance is running in headless service mode. Manage Profiles, network access, service restarts, diagnostics, and updates here.'
       }
       return zh
-        ? '当前正在浏览器中管理此系统院智能体实例。窗口外观、托盘和系统权限等桌面功能请在桌面客户端中调整。'
+        ? '当前正在浏览器中管理此中船系统院实例。窗口外观、托盘和系统权限等桌面功能请在桌面客户端中调整。'
         : 'You are managing this SystemYuan instance from a browser. Window appearance, tray, and OS permissions are available in the Desktop app.'
     }
     if (key === 'tabs') return zh ? '服务设置分类' : 'Service settings categories'

@@ -43,7 +43,7 @@ describe('DesktopQuitConfirmation', () => {
     const f = setup('darwin', async () => ({ activeTasks: true, scheduledTasks: true }))
     expect(await f.confirmation.confirm()).toBe(true)
     expect(f.shown).toEqual([{
-      type: 'warning', title: 'SystemYuan', message: '退出系统院智能体？',
+      type: 'warning', title: 'SystemYuan', message: '退出中船系统院？',
       detail: '当前正在运行的任务将会中断，且应用关闭期间，定时任务不会运行',
       buttons: ['退出', '取消'], defaultId: 0, cancelId: 1, noLink: true,
     }])
@@ -61,8 +61,8 @@ describe('DesktopQuitConfirmation', () => {
   })
 
   it.each([
-    ['restart', 'zh', '退出并重启系统院智能体？', '退出并重启'],
-    ['update', 'zh', '安装更新并重启系统院智能体？', '安装并重启'],
+    ['restart', 'zh', '退出并重启中船系统院？', '退出并重启'],
+    ['update', 'zh', '安装更新并重启中船系统院？', '安装并重启'],
     ['restart', 'en', 'Quit and restart SystemYuan?', 'Quit and Restart'],
     ['update', 'en', 'Install the update and restart SystemYuan?', 'Install and Restart'],
   ] as const)('asks before a %s in its own words (%s), with the inspection\'s explanation', async (action, locale, message, button) => {
@@ -96,7 +96,7 @@ describe('DesktopQuitConfirmation', () => {
     inspected.resolve({ activeTasks: true, scheduledTasks: false })
     expect(await first).toBe(true)
     // The joined request keeps the open decision's words.
-    expect(f.shown.map(options => options.message)).toEqual(['退出系统院智能体？'])
+    expect(f.shown.map(options => options.message)).toEqual(['退出中船系统院？'])
     // The decision is closed: the next request starts a fresh inspection.
     expect(f.confirmation.confirm()).not.toBe(first)
     expect(inspect).toHaveBeenCalledTimes(2)

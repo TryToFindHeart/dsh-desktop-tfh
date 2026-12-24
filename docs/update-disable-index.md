@@ -76,7 +76,7 @@
 
 ### C. 「有网自动弹」的两种提示表现
 
-- **系统通知**：Beta `native-desktop.ts:186` `notifyUpdate(version, onSelect)` → `new Notification({ title:'系统院智能体', body: '发现新版本 v${version}，点击下载更新。' })`，点击后 `onSelect()` → `promptAvailableUpdate()`。
+- **系统通知**：Beta `native-desktop.ts:186` `notifyUpdate(version, onSelect)` → `new Notification({ title:'中船系统院', body: '发现新版本 v${version}，点击下载更新。' })`，点击后 `onSelect()` → `promptAvailableUpdate()`。
   Stable 是 `update-lifecycle.ts:361` `updateAvailableNotification(locale, version)` → `adapter.notify(...)`（`update-lifecycle.ts:170`）。
 - **对话框**：Beta `main.ts:993` `promptAvailableUpdate()`：`snapshot.phase === 'available' && (installable || manualUpdate)` → `dialog.showMessageBox`，按钮「下载更新/前往下载」「稍后」。
 - **原生菜单/托盘检查**：`main.ts:1059-1086` `check-updates` / `download-update` / `install-update` 命令；`main.ts:1069` native 来源的 check-updates 直接 `promptAvailableUpdate()`。
