@@ -150,20 +150,31 @@ async function generateLinuxIconSet(source, directory) {
 }
 
 /**
- * Crop the whale layer to its stroke and render each tray image in its color.
- * @param {string} source - absolute path to the composition's whale layer.
+ * Crop the brand mark layer to its stroke and render each tray image in its color.
+ * @param {string} source - absolute path to the composition's brand mark layer.
  * @param {string} directory - the package's assets directory.
  */
 async function generateTrayIcons(source, directory) {
   const sharp = createRequire(join(root, 'dsh-plugin-desktop/package.json'))('sharp')
-  // The tray layer draws its glyphs in one solid fill; re-color it to each output color. Accept the historical
-  // cobalt as well as the emblem's plain black so the composed source and its earlier exports both work.
+  // The brand mark layer either embeds the official PNG or draws one solid fill; derive an alpha mask in both cases.
   const vector = readFileSync(source, 'utf8')
-  const glyphColor = vector.includes(TRAY_COLOR) ? TRAY_COLOR : vector.includes('#000000') ? '#000000' : undefined
-  if (glyphColor === undefined) throw new Error(`${source} must draw the whale in ${TRAY_COLOR} or #000000`)
+  const embedded = /data:image\/png;base64,([A-Za-z0-9+/=]+)/.exec(vector)
+  let alpha
+  if (embedded) {
+    const png = Buffer.from(embedded[1], 'base64')
+    alpha = await sharp(png).ensureAlpha().extractChannel('alpha').png().toBuffer()
+  } else {
+    const glyphColor = vector.includes(TRAY_COLOR) ? TRAY_COLOR : vector.includes('#000000') ? '#000000' : undefined
+    if (glyphColor === undefined) throw new Error(`${source} must draw the mark in ${TRAY_COLOR} or #000000`)
+    alpha = await sharp(Buffer.from(vector.split(glyphColor).join('#000000')), { density: 144 })
+      .ensureAlpha().extractChannel('alpha').png().toBuffer()
+  }
+  const { width, height } = await sharp(alpha).metadata()
   for (const [name, color, size] of TRAY_ICONS) {
     // Rasterize far above the largest image, then drop the composition margin around the glyph.
-    const glyph = await sharp(Buffer.from(vector.split(glyphColor).join(color)), { density: 144 }).trim({ threshold: 0 }).png().toBuffer()
+    const glyph = await sharp({ create: { width, height, channels: 4, background: color } })
+      .composite([{ input: alpha, blend: 'dest-in' }])
+      .trim({ threshold: 0 }).png().toBuffer()
     await sharp(glyph, { failOn: 'warning' })
       .resize({ width: size, height: size, fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 }, kernel: sharp.kernel.lanczos3 })
       .png({ compressionLevel: 9, progressive: false, adaptiveFiltering: false, palette: false })
